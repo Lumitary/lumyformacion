@@ -6,7 +6,9 @@ repetir) y la IA puede proponer más temas."""
 
 LEVELS = ["Nivel 1 · Fundamentos", "Nivel 2 · Intermedio", "Nivel 3 · Avanzado", "Nivel 4 · Especializado"]
 
-COMPLIANCE = {
+# Temario único original de Actimize/Archer (hasta la 1.2.0). Ya no se siembra: se conserva para dividir los
+# temarios existentes con  py -3 -m lumylearn dividir-temario  (ver study.split_compliance).
+LEGACY_COMPLIANCE = {
     "seed": "actimize-archer",
     "title": "Negocio de Actimize y Archer",
     "emoji": "🏦",
@@ -111,6 +113,209 @@ COMPLIANCE = {
     ],
 }
 
+
+_OLD = {t: s for _, t, s in LEGACY_COMPLIANCE["topics"]}
+
+
+def _o(level: int, title: str) -> tuple:
+    """Tema heredado del temario original (mismo título: al dividir, conserva su lección, preguntas y progreso)."""
+    return (level, title, _OLD[title])
+
+
+_ME = ("Soy manager tecnológico de Auditoría y Cumplimiento Normativo en un banco y gestiono NICE Actimize y Archer; "
+       "conozco poco la herramienta y el negocio solo por encima; vengo de programar en COBOL.")
+_CTX = ("Ejemplos prácticos en un banco español (supervisión de Banco de España, SEPBLAC, CNMV y BCE), desde el punto "
+        "de vista de quien administra la herramienta y habla con negocio, auditoría y cumplimiento.")
+
+
+def _seed(seed, title, emoji, goal, topics):
+    return {"seed": seed, "title": title, "emoji": emoji, "goal": f"{goal} {_ME}", "context": _CTX,
+            "levels": LEVELS, "topics": topics, "active": seed in DEFAULT_ACTIVE}
+
+
+# Temarios de compliance activos de entrada: ninguno (decisión de Xavi, 14/12/2026); se activan desde Temarios.
+DEFAULT_ACTIVE: set[str] = set()
+
+
+ARCHER = _seed("archer", "Archer", "🗂️",
+    "Entender el negocio de GRC que hay detrás de Archer (gobierno, riesgo y cumplimiento, auditoría, hallazgos, SOX, "
+    "PCI-DSS, ISO 27001, DORA) y cómo funciona la herramienta por dentro.", [
+    _o(1, "Qué es GRC (Gobierno, Riesgo y Cumplimiento)"),
+    _o(1, "Las tres líneas de defensa"),
+    _o(1, "Riesgo, control, prueba y hallazgo"),
+    _o(1, "Panorama de Archer"),
+    (1, "Normas y marcos que se gestionan en Archer",
+     "Para qué sirven SOX, PCI-DSS, ISO 27001 y DORA explicado en sencillo, y qué tienen en común: riesgos, controles y evidencias."),
+    _o(2, "Gestión de hallazgos y planes de acción"),
+    _o(2, "SOX y el control interno sobre la información financiera"),
+    _o(2, "PCI-DSS: proteger los datos de tarjetas"),
+    _o(2, "ISO 27001: el sistema de gestión de seguridad"),
+    (2, "Gestión de riesgos operacionales y matriz de riesgos y controles",
+     "Identificación y evaluación de riesgos, matriz riesgo-control, KRI, eventos de pérdida y autoevaluaciones (RCSA)."),
+    _o(3, "Modelo de datos de Archer"),
+    _o(3, "Flujos de trabajo y notificaciones en Archer"),
+    _o(3, "Archer para auditoría y hallazgos"),
+    _o(3, "Archer para SOX, PCI-DSS e ISO 27001"),
+    _o(3, "Integraciones y alimentación de datos"),
+    (3, "Informes, paneles y permisos en Archer",
+     "Búsquedas, informes estadísticos, iViews y paneles para la dirección; roles de acceso y permisos a nivel de registro."),
+    _o(4, "DORA y resiliencia operativa digital"),
+    (4, "Administrar Archer en producción",
+     "Paquetes entre entornos, actualizaciones del fabricante, rendimiento, licencias y cómo auditar la propia plataforma GRC."),
+    (4, "Indicadores y reporting GRC a la dirección",
+     "Cuadros de mando de riesgos, hallazgos vencidos, estado de controles y cómo contar el riesgo al comité."),
+])
+
+ACTIMIZE = _seed("actimize", "Actimize", "🛡️",
+    "Entender NICE Actimize como plataforma (datos, detección, alertas, casos, ajuste y gobierno de modelos) y el "
+    "papel de quien la administra en el banco.", [
+    _o(1, "Qué es el cumplimiento normativo en un banco"),
+    _o(1, "Panorama de NICE Actimize"),
+    (1, "Alertas, casos e investigaciones",
+     "Qué es una alerta, cómo se agrupa en un caso, quién la revisa, cómo se cierra y por qué hay que dejar rastro de todo."),
+    (1, "Los módulos de Actimize y a qué riesgo responde cada uno",
+     "CDD y filtrado de listas, SAM (AML), fraude (IFM), fraude de empleados, abuso de mercado (SURVEIL-X) y fiscalidad."),
+    _o(2, "Arquitectura de Actimize"),
+    (2, "Datos de entrada y calidad del dato",
+     "Fuentes del banco (clientes, cuentas, movimientos), cargas por lotes y en tiempo real, conciliaciones y controles de completitud."),
+    (2, "Reglas, perfiles y modelos analíticos",
+     "Detección por reglas y umbrales, perfiles de comportamiento, puntuaciones y modelos de aprendizaje automático."),
+    (2, "ActOne: gestión de alertas y casos",
+     "Colas de trabajo, prioridades, flujos de revisión, plazos, escalado y auditoría de las acciones del analista."),
+    (3, "Entornos, despliegues y operación diaria",
+     "Desarrollo, pruebas y producción, procesos nocturnos, monitorización de cargas y qué hacer cuando falla un proceso."),
+    _o(3, "Ajuste de reglas y umbrales (tuning)"),
+    _o(3, "Gestión del cambio y versiones de la herramienta"),
+    _o(4, "Gobierno de modelos y validación"),
+    _o(4, "Indicadores KPI y KRI de cumplimiento"),
+    _o(4, "Auditar la propia herramienta"),
+    _o(4, "Inteligencia artificial en cumplimiento"),
+])
+
+CDD = _seed("cdd", "CDD", "🪪",
+    "Entender la debida diligencia de clientes (CDD/KYC) y la prevención del blanqueo de capitales y la financiación "
+    "del terrorismo, y cómo lo cubre Actimize (CDD, filtrado de listas y SAM).", [
+    _o(1, "Qué es el blanqueo de capitales y la financiación del terrorismo"),
+    _o(1, "Quién vigila a los bancos en España y Europa"),
+    _o(1, "Conoce a tu cliente (KYC) en pocas palabras"),
+    (1, "El titular real",
+     "Quién está detrás de una sociedad, el umbral del 25 %, cadenas de control, registros de titularidad real y casos difíciles."),
+    _o(2, "Debida diligencia: simplificada, normal y reforzada"),
+    _o(2, "PEP, listas de sanciones y filtrado"),
+    _o(2, "Monitorización de transacciones AML"),
+    _o(2, "Del aviso a la comunicación por indicio"),
+    (2, "Evaluación del riesgo de cliente (scoring)",
+     "Factores de riesgo, ponderaciones, niveles bajo/medio/alto, revisión periódica y eventos que obligan a revisar."),
+    _o(3, "Actimize CDD y filtrado de listas"),
+    _o(3, "Actimize SAM: monitorización AML"),
+    (3, "Investigar una alerta AML paso a paso",
+     "Qué mira el analista, fuentes de información, narrativa del caso, decisión, documentación y control de calidad."),
+    _o(4, "Nueva normativa europea AML (paquete AMLA)"),
+    (4, "Autoevaluación de riesgos AML del banco",
+     "El análisis de riesgos de la entidad, el informe del experto externo, las inspecciones del SEPBLAC y sus recomendaciones."),
+])
+
+MARKET_ABUSE = _seed("market-abuse", "Market Abuse", "📊",
+    "Entender el abuso de mercado (información privilegiada y manipulación), el Reglamento MAR y la vigilancia de "
+    "órdenes y operaciones con Actimize.", [
+    _o(1, "Qué es el abuso de mercado"),
+    (1, "Cómo funcionan los mercados y las órdenes",
+     "Bolsa, mercados organizados y OTC, tipos de órdenes, libro de órdenes y quién interviene en una operación."),
+    (1, "Información privilegiada",
+     "Qué la hace privilegiada, quién la tiene, ejemplos y por qué está prohibido usarla o comunicarla."),
+    _o(2, "Abuso de mercado: MAR y comunicación de operaciones sospechosas"),
+    (2, "Tipologías de manipulación de mercado",
+     "Spoofing y layering, wash trades, marking the close, pump and dump, ramping; cómo se ve cada uno en los datos."),
+    (2, "Listas de iniciados y operaciones de directivos",
+     "Insider lists, áreas separadas, operaciones de personas con responsabilidades de dirección y periodos cerrados."),
+    (2, "MiFID II y MiFIR en lo que toca a la vigilancia",
+     "Grabación de comunicaciones, reporte de operaciones a la CNMV, mejor ejecución y conservación de registros."),
+    _o(3, "Actimize para abuso de mercado"),
+    (3, "Vigilancia de comunicaciones",
+     "Correo, chat y voz: léxicos, modelos de lenguaje, falsos positivos y relación entre comunicación y operación."),
+    (3, "Investigar una alerta de abuso de mercado",
+     "Reconstrucción de la operativa, noticias y eventos de precio, perfil del cliente o empleado y decisión de comunicar un STOR."),
+    (4, "Calibrar escenarios de vigilancia de mercado",
+     "Umbrales por instrumento y liquidez, datos de mercado de referencia y cómo justificar la cobertura ante la CNMV."),
+    (4, "Abuso de mercado en criptoactivos y nuevas tendencias",
+     "MiCA, manipulación en mercados de criptoactivos y lo que piden ESMA y la CNMV."),
+])
+
+FRAUD_PREVENTION = _seed("prevencion-fraude", "Prevención de Fraude", "🔐",
+    "Entender la prevención del fraude externo en pagos, tarjetas y banca digital, y cómo detecta Actimize el fraude "
+    "en tiempo real.", [
+    _o(1, "Qué es el fraude y sus tipos en banca"),
+    (1, "Ingeniería social: phishing, smishing y vishing",
+     "Cómo engañan al cliente, suplantación del banco, fraude del CEO y por qué el eslabón débil suele ser la persona."),
+    (1, "Prevenir, detectar y responder",
+     "Controles preventivos y detectivos, bloqueo, contacto con el cliente, recobro y denuncia."),
+    _o(2, "Prevención del fraude en pagos y banca digital"),
+    (2, "Fraude con tarjetas",
+     "Clonación, compras sin tarjeta presente, 3-D Secure, contracargos y el papel de las marcas Visa y Mastercard."),
+    (2, "Transferencias inmediatas y fraude APP",
+     "Bizum y transferencias inmediatas, pagos autorizados por engaño, verificación del beneficiario y quién asume la pérdida."),
+    (2, "Apropiación de cuentas y suplantación de identidad",
+     "Account takeover, SIM swapping, alta de cuentas con identidades falsas y mulas de dinero."),
+    _o(3, "Actimize para fraude: detección en tiempo real"),
+    (3, "Huella del dispositivo y biometría de comportamiento",
+     "Datos del dispositivo y la sesión, geolocalización, comportamiento al teclear y cómo alimentan el modelo de riesgo."),
+    (3, "Reglas y modelos de fraude: tasa de detección frente a fricción",
+     "Falsos positivos, impacto en la experiencia del cliente, desafíos SCA y medición de la eficacia."),
+    (4, "PSD3, el Reglamento de servicios de pago y el reparto de responsabilidad",
+     "Qué cambia para los bancos en reembolsos, suplantación y compartición de información de fraude."),
+    (4, "Fraude organizado y compartición de información entre bancos",
+     "Redes de mulas, consorcios de datos, cooperación con las fuerzas de seguridad y relación con AML."),
+])
+
+INTERNAL_FRAUD = _seed("fraude-interno", "Fraude Interno", "🕵️",
+    "Entender el fraude interno (empleados y conflictos de interés), cómo se previene y se investiga, y cómo lo "
+    "detecta Actimize.", [
+    (1, "Qué es el fraude interno",
+     "Fraude cometido por empleados o con su ayuda, ejemplos reales en banca y por qué es tan dañino para la entidad."),
+    (1, "El triángulo del fraude",
+     "Presión, oportunidad y racionalización: por qué alguien de dentro comete fraude y qué parte puede controlar el banco."),
+    (1, "Código ético, conflictos de interés y canal de denuncias",
+     "Normas de conducta, regalos e incentivos, operaciones personales y la Ley 2/2023 de protección del informante."),
+    _o(2, "Fraude interno: empleados y conflictos"),
+    (2, "Segregación de funciones y control de accesos",
+     "Incompatibilidades, privilegios, revisiones periódicas de accesos y accesos de emergencia."),
+    (2, "Escenarios típicos de fraude de empleados",
+     "Movimientos en cuentas de clientes sin actividad, cambios de datos, desvío de fondos, consultas indebidas y venta de datos."),
+    (3, "Actimize para fraude de empleados",
+     "Fuentes de datos (accesos, operaciones, RR. HH.), escenarios, perfiles del empleado y tratamiento de alertas."),
+    (3, "Investigar a un empleado respetando sus derechos",
+     "Protección de datos, proporcionalidad, cadena de custodia de evidencias, papel de RR. HH., Legal y representación sindical."),
+    (4, "Fraude interno y ciberseguridad: la amenaza interna",
+     "Insider threat, fuga de datos, DLP, actividad privilegiada y coordinación con Seguridad de la Información."),
+    (4, "Indicadores y reporte del riesgo de fraude interno",
+     "Eventos de pérdida, KRI, informes a la dirección y al comité de auditoría y lecciones aprendidas."),
+])
+
+FATCA_CRS = _seed("fatca-crs", "FATCA/CRS", "🌍",
+    "Entender FATCA y CRS (intercambio automático de información fiscal) de principio a fin y cómo se apoya en Actimize.", [
+    _o(1, "Qué son FATCA y CRS"),
+    (1, "Residencia fiscal y nacionalidad",
+     "Qué es la residencia fiscal, por qué no es lo mismo que la nacionalidad y el caso especial de los ciudadanos de EE. UU."),
+    (1, "Qué es una institución financiera declarante",
+     "Por qué el banco tiene obligaciones, el GIIN y el papel de la Agencia Tributaria y el IRS."),
+    _o(2, "FATCA y CRS en la práctica"),
+    (2, "Autocertificaciones y formularios W-8 y W-9",
+     "Qué pide el banco al cliente, validez, razonabilidad y qué pasa si el cliente no la entrega."),
+    (2, "Clasificación de entidades",
+     "Entidades financieras y no financieras, activas y pasivas, personas que ejercen el control y casos frecuentes."),
+    (2, "Cuentas preexistentes y nuevas: procedimientos de diligencia",
+     "Búsqueda de indicios en ficheros, umbrales, revisión reforzada de cuentas de alto valor y cambios de circunstancias."),
+    _o(3, "Actimize y el reporte FATCA/CRS"),
+    (3, "Los modelos 290 y 289 y el calendario de reporte",
+     "Qué datos se informan, formato, plazos, correcciones y respuestas de la Agencia Tributaria."),
+    (4, "Calidad del dato y controles del reporte fiscal",
+     "Conciliaciones, TIN que faltan, errores frecuentes, revisiones de la AEAT y sanciones."),
+    (4, "Novedades: DAC7, DAC8 y la revisión de CRS",
+     "Nuevas obligaciones de información sobre plataformas y criptoactivos y cambios en el estándar de la OCDE."),
+])
+
+COMPLIANCE_SEEDS = [ARCHER, ACTIMIZE, CDD, MARKET_ABUSE, FRAUD_PREVENTION, INTERNAL_FRAUD, FATCA_CRS]
+
 INVESTING = {
     "seed": "economia-inversiones",
     "title": "Economía e inversiones desde cero",
@@ -206,4 +411,4 @@ INVESTING = {
     ],
 }
 
-SEEDS = [COMPLIANCE, INVESTING]
+SEEDS = [*COMPLIANCE_SEEDS, INVESTING]

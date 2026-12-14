@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 
 from . import ai, config, db
 from .errors import ApiError
-from .seeds import SEEDS
+from .seeds import COMPLIANCE_SEEDS, LEGACY_COMPLIANCE, SEEDS
 
 log = logging.getLogger("lumylearn.study")
 
@@ -59,6 +59,8 @@ def is_study_day(user, day: str) -> bool:
 def seed_user(conn, uid: str) -> int:
     """Crea los temarios iniciales que la persona aún no tenga. Devuelve cuántos ha creado."""
     have = {r["seed"] for r in conn.execute("SELECT seed FROM syllabi WHERE user_id=?", (uid,))}
+    if LEGACY_COMPLIANCE["seed"] in have:      # aún sin dividir: lo hace  py -3 -m lumylearn dividir-temario
+        have |= {sd["seed"] for sd in COMPLIANCE_SEEDS}
     n = 0
     pos = conn.execute("SELECT COALESCE(MAX(position), 0) AS p FROM syllabi WHERE user_id=?", (uid,)).fetchone()["p"]
     for seed in SEEDS:
@@ -69,6 +71,67 @@ def seed_user(conn, uid: str) -> int:
                         position=pos)
         n += 1
     return n
+
+
+def split_compliance(conn, uid: str, active: set[str] | None = None) -> dict | None:
+    """Divide el temario único «Negocio de Actimize y Archer» (semilla actimize-archer, hasta la 1.2.0) en los 7
+    temarios nuevos (Archer, Actimize, CDD, Market Abuse, Prevención de Fraude, Fraude Interno y FATCA/CRS).
+
+    Conserva el progreso: cada tema ya estudiado, saltado o con lección pasa al temario nuevo que le toca con su
+    lección, preguntas, respuestas y repaso. Los temas que añadiste tú (o renombraste) van a «Actimize», al final de
+    su nivel. active: claves de semilla que quedan activas (None = las de seeds.DEFAULT_ACTIVE: ninguna).
+    Devuelve un resumen, o None si esa persona no tiene el temario antiguo."""
+    old = conn.execute("SELECT * FROM syllabi WHERE user_id=? AND seed=?", (uid, LEGACY_COMPLIANCE["seed"])).fetchone()
+    if not old:
+        return None
+    have = {r["seed"]: r["id"] for r in conn.execute("SELECT seed, id FROM syllabi WHERE user_id=?", (uid,))}
+    created = []
+    # Los nuevos ocupan el sitio del antiguo en la lista (posiciones entre la suya y la siguiente).
+    nxt = conn.execute("SELECT MIN(position) AS p FROM syllabi WHERE user_id=? AND position>?", (uid, old["position"])).fetchone()["p"]
+    step = ((nxt - old["position"]) if nxt is not None else len(COMPLIANCE_SEEDS) + 1) / (len(COMPLIANCE_SEEDS) + 1)
+    target = {}                                 # título del tema heredado -> id del temario nuevo
+    for i, sd in enumerate(COMPLIANCE_SEEDS):
+        sid = have.get(sd["seed"])
+        if not sid:
+            on = (bool(old["active"]) and sd["active"]) if active is None else sd["seed"] in active
+            sid = create_syllabus(conn, uid, {**sd, "active": on,
+                                              "topics": [{"level": lv, "title": t, "summary": su} for lv, t, su in sd["topics"]]},
+                                  position=old["position"] + step * i)
+            created.append(sd["title"])
+        for _, t, _ in sd["topics"]:
+            target[t] = sid
+    actimize = have.get("actimize") or conn.execute("SELECT id FROM syllabi WHERE user_id=? AND seed='actimize'", (uid,)).fetchone()["id"]
+    moved, custom = 0, 0
+    for t in conn.execute("SELECT t.*, (SELECT COUNT(*) FROM lessons l WHERE l.topic_id=t.id) AS has_lesson FROM topics t"
+                          " WHERE t.syllabus_id=? ORDER BY t.level, t.position", (old["id"],)).fetchall():
+        sid = target.get(t["title"])
+        started = t["status"] != "pending" or t["times"] or t["has_lesson"]
+        if sid:
+            if not started:
+                continue                        # sin empezar: ya está en el temario nuevo tal cual
+            twin = conn.execute("SELECT * FROM topics WHERE syllabus_id=? AND title=?", (sid, t["title"])).fetchone()
+            if twin:
+                if conn.execute("SELECT 1 FROM lessons WHERE topic_id=?", (twin["id"],)).fetchone():
+                    continue                    # el nuevo ya tiene su propia lección: no se pisa
+                level, position = twin["level"], twin["position"]
+                conn.execute("DELETE FROM topics WHERE id=?", (twin["id"],))
+            else:
+                level, position = t["level"], _end_of_level(conn, sid, t["level"])
+        else:
+            sid = actimize
+            level, position = min(t["level"], 4), _end_of_level(conn, sid, min(t["level"], 4))
+            custom += 1
+        conn.execute("UPDATE topics SET syllabus_id=?, level=?, position=? WHERE id=?", (sid, level, position, t["id"]))
+        conn.execute("UPDATE lessons SET syllabus_id=? WHERE topic_id=?", (sid, t["id"]))
+        conn.execute("UPDATE questions SET syllabus_id=? WHERE topic_id=?", (sid, t["id"]))
+        moved += 1 if started else 0
+    conn.execute("DELETE FROM syllabi WHERE id=?", (old["id"],))
+    return {"created": created, "moved": moved, "custom": custom}
+
+
+def _end_of_level(conn, sid: str, level: int) -> float:
+    return conn.execute("SELECT COALESCE(MAX(position), 0) + 1 AS p FROM topics WHERE syllabus_id=? AND level=?",
+                        (sid, level)).fetchone()["p"]
 
 
 # ------------------------------------------------------------------ temarios

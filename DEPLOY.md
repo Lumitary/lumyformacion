@@ -85,7 +85,7 @@ curl.exe http://127.0.0.1:8101/api/health
 ```
 
 (En PowerShell escribe `curl.exe`, no `curl`: `curl` ahí es `Invoke-WebRequest`. También vale
-`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.2.0"`.
+`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.3.0"`.
 
 **Si no conecta:**
 
@@ -157,7 +157,7 @@ Al reiniciar, la ficha de LumyLearn aparece sola en el inicio (solo administrado
 `127.0.0.1:8101/api/health`, las tareas `\Zanarkand\LumyLearn\App` y `\Mantenimiento` y la copia diaria de
 `E:\Proyectos\LumyLearn-data\lumylearn.db` en modo «sqlite». Comprueba en LumyPanel:
 
-- El piloto de LumyLearn sale **verde** con la versión 1.2.0.
+- El piloto de LumyLearn sale **verde** con la versión 1.3.0.
 - *Ajustes → Apps → LumyLearn → Comprobar en el servidor*: todo en verde.
 - *Servidor → Copias → Ahora* en LumyLearn: la copia sale en verde.
 
@@ -165,10 +165,10 @@ Y desde LumyLearn: `py -3 -m lumylearn probar-aviso` → te llega el aviso de pr
 
 ### Paso 8. Comprobaciones finales
 
-- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.2.0"`, `"ai":"Groq"`, `"telegram":"on"`.
+- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.3.0"`, `"ai":"Groq"`, `"telegram":"on"`.
 - [ ] iPhone: Safari → `https://formacion.lumitary.dev:8443` → entrar → *Compartir → Añadir a pantalla de inicio*.
       Abre la app instalada y entra con tu usuario (la PWA guarda su propia sesión).
-- [ ] *Hoy* muestra las dos lecciones (Actimize/Archer y Economía, nivel 1). Abre una, pulsa ▶ y comprueba que se oye;
+- [ ] *Hoy* muestra la lección de los temarios activos (Economía de entrada; los 7 de compliance nacen inactivos y se activan en *Temarios*). Abre una, pulsa ▶ y comprueba que se oye;
       prueba la pausa y la velocidad. Contesta las preguntas: la lección pasa a «Hecha».
 - [ ] En *Ajustes → Voz*, elige una voz de España; si quieres una mejor, descárgala en el iPhone (*Ajustes →
       Accesibilidad → Contenido leído → Voces → Español*).
@@ -176,3 +176,25 @@ Y desde LumyLearn: `py -3 -m lumylearn probar-aviso` → te llega el aviso de pr
       `py -3 -m lumylearn enviar-hoy TU_USUARIO`). Llega la lección con botones; «📝 Preguntas» deja contestarlas en el chat.
 - [ ] Al día siguiente laborable a las 07:30 llega la lección sola, y `/repaso` en el bot trae las preguntas de ayer.
 - [ ] Reinicio completo del minipc: la tarea App arranca sola y `/api/health` responde.
+
+## 3. Actualizaciones con un paso a mano
+
+### 1.3.0 · Dividir «Negocio de Actimize y Archer» en 7 temarios
+
+Desde la 1.3.0 el temario de compliance son 7: Archer, Actimize, CDD, Market Abuse, Prevención de Fraude, Fraude
+Interno y FATCA/CRS, cada uno por niveles desde el más básico. Las cuentas nuevas ya los reciben así; tu base de datos
+del minipc tiene todavía el temario único, y se divide una vez con este comando (en PowerShell):
+
+```powershell
+cd E:\Proyectos\LumyLearn
+git pull
+py -3 deploy\lumylearn_ctl.py restart
+py -3 -m lumylearn dividir-temario
+```
+
+- Conserva el progreso: los temas hechos o saltados, sus lecciones, preguntas, respuestas y repaso pasan al temario
+  nuevo que les toca. Los temas que añadiste tú van a «Actimize», al final de su nivel.
+- Los 7 quedan **inactivos**: actívalos en *Temarios* con su interruptor. Si prefieres dejar alguno activo ya:
+  `py -3 -m lumylearn dividir-temario --activos "Archer,Actimize"` (o `--activos todos`).
+- Al terminar lista tus temarios con su estado. Si lo vuelves a lanzar, no hace nada.
+- Copia previa (opcional; LumyPanel ya hace la diaria): *LumyPanel → Servidor → Copias → Ahora* en LumyLearn.

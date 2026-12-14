@@ -144,6 +144,8 @@ def server(tmp_path, fake_ai, tg):
     with db.tx() as conn:
         uid = auth.create_user(conn, "admin", "Admin", "secreto123", is_admin=True)
         study.seed_user(conn, uid)
+        # Los de compliance nacen inactivos; para los tests se activa «Actimize» (empieza por lo más básico).
+        conn.execute("UPDATE syllabi SET active=1 WHERE user_id=? AND seed='actimize'", (uid,))
     srv = make_server("127.0.0.1", 0)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()

@@ -198,6 +198,43 @@ def probar_aviso(args) -> int:
     return 0 if ok else 1
 
 
+def dividir_temario(args) -> int:
+    """Divide «Negocio de Actimize y Archer» en los 7 temarios nuevos, conservando el progreso."""
+    from . import study
+    from .seeds import COMPLIANCE_SEEDS
+    active = None
+    if args.activos:
+        names = {sd["seed"]: sd["seed"] for sd in COMPLIANCE_SEEDS} | {sd["title"].lower(): sd["seed"] for sd in COMPLIANCE_SEEDS}
+        wanted = [x.strip().lower() for x in args.activos.split(",") if x.strip()]
+        if wanted == ["todos"]:
+            active = {sd["seed"] for sd in COMPLIANCE_SEEDS}
+        elif wanted == ["ninguno"]:
+            active = set()
+        else:
+            bad = [w for w in wanted if w not in names]
+            if bad:
+                print(f"No conozco: {', '.join(bad)}. Usa: todos, ninguno o una lista como "
+                      f"\"Archer,Actimize\" ({', '.join(sd['title'] for sd in COMPLIANCE_SEEDS)}).")
+                return 1
+            active = {names[w] for w in wanted}
+    users = [_user(args.usuario)] if args.usuario else db.query("SELECT * FROM users ORDER BY created_at")
+    if args.usuario and not users[0]:
+        return 1
+    done = 0
+    for user in users:
+        with db.tx() as conn:
+            r = study.split_compliance(conn, user["id"], active)
+        if r is None:
+            print(f"{user['username']}: no tiene el temario «Negocio de Actimize y Archer» (ya dividido o borrado).")
+            continue
+        done += 1
+        print(f"{user['username']}: creados {len(r['created'])} temarios ({', '.join(r['created']) or 'ya existían'}); "
+              f"{r['moved']} temas con progreso conservado; {r['custom']} temas tuyos movidos a «Actimize».")
+        for s in db.query("SELECT title, active FROM syllabi WHERE user_id=? ORDER BY position", (user["id"],)):
+            print(f"   {'activo  ' if s['active'] else 'inactivo'}  {s['title']}")
+    return 0
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="py -3 -m lumylearn", description=f"LumyLearn {VERSION}")
@@ -221,6 +258,11 @@ def main(argv=None) -> int:
     p.set_defaults(func=enviar_hoy)
     p = sub.add_parser("probar-aviso", help="Envía un aviso de prueba a LumyPanel")
     p.set_defaults(func=probar_aviso)
+    p = sub.add_parser("dividir-temario", help="Divide «Negocio de Actimize y Archer» en 7 temarios conservando el progreso")
+    p.add_argument("usuario", nargs="?", help="solo esta cuenta (por defecto, todas)")
+    p.add_argument("--activos", help="todos, ninguno o lista separada por comas, p. ej. \"Archer,Actimize\" "
+                                     "(por defecto, ninguno: se activan desde Temarios)")
+    p.set_defaults(func=dividir_temario)
     args = parser.parse_args(argv)
     setup()
     if not getattr(args, "func", None):

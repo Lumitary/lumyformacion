@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.3.0 · 2026-12-14
+
+- El temario «Negocio de Actimize y Archer» se divide en 7 temarios, cada uno por niveles desde el más básico: Archer, Actimize, CDD, Market Abuse, Prevención de Fraude, Fraude Interno y FATCA/CRS. Cada uno trae temas nuevos propios además de los del temario original.
+- Nuevo comando  py -3 -m lumylearn dividir-temario  para dividir el temario que ya tienes conservando el progreso: los temas hechos o saltados, sus lecciones, preguntas y repaso pasan al temario nuevo que les toca. Los 7 quedan inactivos hasta que los actives en Temarios (o con --activos).
+- Las cuentas nuevas reciben directamente los 7 temarios (inactivos) y «Economía e inversiones desde cero» (activo).
+
 ## 1.2.0 · 2026-12-14
 
 - Prueba de nivel al crear un temario: la IA prepara unas preguntas rápidas de varios niveles (de lo más fácil a lo más difícil, con opción «No lo sé»). Con tus respuestas estima tu nivel y propone un índice acorde: resume lo que ya dominas y empieza donde toca. También se puede proponer sin prueba o hacerlo a mano.

@@ -44,7 +44,9 @@ def test_register_needs_invite(server):
     assert c.post("/api/auth/register", {**body, "invite_code": "MAL"}).status_code == 400
     r = c.post("/api/auth/register", {**body, "invite_code": "clave-123"})
     assert r.status_code == 200, r.body
-    assert len(c.get("/api/syllabi").json()["syllabi"]) == 2
+    syl = c.get("/api/syllabi").json()["syllabi"]
+    assert len(syl) == 8
+    assert [s["title"] for s in syl if s["active"]] == ["Economía e inversiones desde cero"]   # compliance, inactivos
 
 
 def test_register_closed_without_code(server):
@@ -57,7 +59,8 @@ def test_register_closed_without_code(server):
 def test_seeded_syllabi_start_at_most_basic_level(admin):
     syl = admin.get("/api/syllabi").json()["syllabi"]
     titles = [s["title"] for s in syl]
-    assert titles == ["Negocio de Actimize y Archer", "Economía e inversiones desde cero"]
+    assert titles == ["Archer", "Actimize", "CDD", "Market Abuse", "Prevención de Fraude", "Fraude Interno", "FATCA/CRS",
+                      "Economía e inversiones desde cero"]
     for s in syl:
         assert s["current_level"] == 1 and s["done"] == 0 and len(s["levels"]) == 4
         assert s["next"]["level"] == 1
@@ -103,8 +106,8 @@ def test_answering_all_questions_completes_lesson_and_schedules_review(admin):
     les = admin.get(f"/api/lessons/{lid}").json()["lesson"]
     assert les["completed_at"]
     assert les["questions"][0]["answer"] == 0 and les["questions"][0]["explain"]
-    syl = admin.get("/api/syllabi").json()["syllabi"][0]
-    assert syl["done"] == 1 and syl["next"]["title"] == "Las tres líneas de defensa"
+    syl = next(s for s in admin.get("/api/syllabi").json()["syllabi"] if s["title"] == "Actimize")
+    assert syl["done"] == 1 and syl["next"]["title"] == "Panorama de NICE Actimize"
     # La lección de hoy sigue siendo la terminada (no salta a la siguiente el mismo día)
     today = admin.get("/api/today").json()
     assert today["items"][0]["lesson"]["id"] == lid and today["items"][0]["lesson"]["completed"]
@@ -181,7 +184,7 @@ def test_progress_and_weak_topics(admin):
     for q in admin.get(f"/api/lessons/{lid}").json()["lesson"]["questions"]:
         admin.post(f"/api/questions/{q['id']}/answer", {"choice": 3})       # fallos (salvo la 4.ª opción correcta)
     p = admin.get("/api/progress").json()
-    assert p["totals"]["lessons"] == 1 and p["syllabi"][0]["by_level"][0]["done"] == 1
+    assert p["totals"]["lessons"] == 1 and next(x for x in p["syllabi"] if x["title"] == "Actimize")["by_level"][0]["done"] == 1
     assert p["weak"] and p["weak"][0]["title"] == "Qué es el cumplimiento normativo en un banco"
 
 

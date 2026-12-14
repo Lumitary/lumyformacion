@@ -13,7 +13,7 @@ ejecutables de terceros, ni CDN externas. Despliegue en el servidor: ver [DEPLOY
 
 1. `copy .env.example .env` y, para probar sin HTTPS, pon `COOKIE_SECURE=0` y una `DATABASE_PATH` local
    (p. ej. `data\lumylearn.db`). Para generar lecciones, rellena `AI_KEY` (Groq).
-2. `py -3 -m lumylearn crear-admin` (crea tu cuenta con los dos temarios iniciales).
+2. `py -3 -m lumylearn crear-admin` (crea tu cuenta con los temarios iniciales: los 7 de compliance, inactivos, y Economía e inversiones).
 3. `py -3 -m lumylearn` (o doble clic en `iniciar.bat`) y abre http://127.0.0.1:8101.
 
 Tests: `py -3 -m pytest` (usan una IA y un Telegram falsos; no salen a internet).
