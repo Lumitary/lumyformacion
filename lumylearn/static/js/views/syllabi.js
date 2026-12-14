@@ -27,17 +27,38 @@ export function syllabiView(ctx) {
     paint((await api.post(`/api/syllabi/${s.id}/move`, { dir })).syllabi);
   }
 
+  async function toggle(s, on) {
+    await api.patch(`/api/syllabi/${s.id}`, { active: on });
+    toast(on ? `«${s.title}» activo: entra en la lección del día` : `«${s.title}» inactivo: se guarda, pero no se estudia ni se notifica`);
+    load();
+  }
+
+  function card(s, i, list) {
+    return h('div.syl-card', { class: s.active ? '' : 'paused' },
+      h('a.syl-main', { href: `#/temario/${s.id}` },
+        h('div.lc-head', null, h('span.emoji', null, s.emoji), h('b.grow', null, s.title)),
+        h('p.muted.small', null, `${s.done} de ${s.total} temas · ${s.levels[s.current_level - 1] || ''}`),
+        bar(s.done, s.total),
+        s.next ? h('p.small', null, 'Siguiente: ', h('b', null, s.next.title)) : h('p.small', null, '🎉 Terminado')),
+      h('div.syl-side', null,
+        h('label.switch-row', { title: s.active ? 'Activo' : 'Inactivo' },
+          h('input', { type: 'checkbox', class: 'toggle', checked: s.active, 'aria-label': 'Activo', onchange: e => toggle(s, e.target.checked) }),
+          h('span.small', null, s.active ? 'Activo' : 'Inactivo')),
+        i > 0 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Subir', onclick: () => move(s, 'up') }, icon('up', 18)) : null,
+        i < list.length - 1 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Bajar', onclick: () => move(s, 'down') }, icon('down', 18)) : null));
+  }
+
   function paint(list) {
+    const active = list.filter(s => s.active);
+    const inactive = list.filter(s => !s.active);
     body.replaceChildren(
-      ...list.map((s, i) => h('div.syl-card', { class: s.active ? '' : 'paused' },
-        h('a.syl-main', { href: `#/temario/${s.id}` },
-          h('div.lc-head', null, h('span.emoji', null, s.emoji), h('b.grow', null, s.title), s.active ? null : h('span.pill', null, 'En pausa')),
-          h('p.muted.small', null, `${s.done} de ${s.total} temas · ${s.levels[s.current_level - 1] || ''}`),
-          bar(s.done, s.total),
-          s.next ? h('p.small', null, 'Siguiente: ', h('b', null, s.next.title)) : h('p.small', null, '🎉 Terminado')),
-        h('div.syl-side', null,
-          i > 0 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Subir', onclick: () => move(s, 'up') }, icon('up', 18)) : h('span'),
-          i < list.length - 1 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Bajar', onclick: () => move(s, 'down') }, icon('down', 18)) : h('span')))),
+      list.length ? h('div.group-head', null, h('h3', null, `Activos (${active.length})`),
+        h('p.small.muted', null, 'Los que estás haciendo: tienen lección del día, repaso y aviso por Telegram.')) : null,
+      ...active.map((s, i) => card(s, list.indexOf(s), list)),
+      list.length && !active.length ? h('p.notice', null, icon('info', 16), 'No tienes ningún temario activo: activa uno para tener lección diaria.') : null,
+      inactive.length ? h('div.group-head', null, h('h3', null, `Inactivos (${inactive.length})`),
+        h('p.small.muted', null, 'Preparados pero en espera: se guardan con su progreso, sin lección diaria, repaso ni avisos.')) : null,
+      ...inactive.map(s => card(s, list.indexOf(s), list)),
       list.length ? null : h('div.empty', null, icon('book', 40), h('h3', null, 'Aún no hay temarios'),
         h('div.row.center', null,
           h('a.btn.primary', { href: '#/temario/nuevo' }, 'Crear temario'),
@@ -64,7 +85,7 @@ export function syllabusView(ctx, id) {
     if (!s) return;
     openMenu(s.title, [
       { icon: 'edit', label: 'Editar título, objetivo y niveles', onClick: editSyllabus },
-      { icon: s.active ? 'pause' : 'play', label: s.active ? 'Pausar (no entra en la lección del día)' : 'Reanudar', onClick: async () => set(await api.patch(`/api/syllabi/${id}`, { active: !s.active })) },
+      { icon: s.active ? 'pause' : 'play', label: s.active ? 'Desactivar (sin lección diaria ni avisos)' : 'Activar (entra en la lección del día)', onClick: async () => set(await api.patch(`/api/syllabi/${id}`, { active: !s.active })) },
       { icon: 'trash', label: 'Borrar temario', danger: true, onClick: async () => {
         if (!await confirmDialog({ title: '¿Borrar el temario?', message: 'Se borran sus temas, lecciones y preguntas. No se puede deshacer.', confirmLabel: 'Borrar', danger: true })) return;
         await api.del(`/api/syllabi/${id}`);
@@ -168,7 +189,11 @@ export function syllabusView(ctx, id) {
     });
     body.replaceChildren(
       h('div.syl-top', null, h('span.emoji.big', null, s.emoji),
-        h('div.grow', null, h('p.muted.small', null, `${s.done} de ${s.total} temas hechos${s.skipped ? ` · ${s.skipped} saltados` : ''}${s.active ? '' : ' · en pausa'}`), bar(s.done, s.total))),
+        h('div.grow', null, h('p.muted.small', null, `${s.done} de ${s.total} temas hechos${s.skipped ? ` · ${s.skipped} saltados` : ''}${s.active ? '' : ' · inactivo'}`), bar(s.done, s.total))),
+      h('label.panel.row.between.active-row', null,
+        h('span', null, h('b', null, s.active ? 'Temario activo' : 'Temario inactivo'),
+          h('span.small.muted.block', null, s.active ? 'Tiene lección del día, repaso y aviso por Telegram.' : 'Se guarda con su progreso, pero no se estudia ni se notifica.')),
+        h('input', { type: 'checkbox', class: 'toggle', checked: s.active, onchange: async e => set(await api.patch(`/api/syllabi/${id}`, { active: e.target.checked })) })),
       s.goal ? h('p.small.muted.goal', null, s.goal) : null,
       ...sections);
   }
@@ -188,6 +213,7 @@ export function newSyllabusView(ctx) {
   const context = h('textarea.field', { rows: 2, placeholder: 'p. ej. ejemplos en contexto bancario' });
   let draft = null;           // { levels: [...], topics: [{level,title,summary}] }
   const draftBox = h('div');
+  const activeBox = h('input', { type: 'checkbox', class: 'toggle', checked: true });
 
   async function propose(btn) {
     if (!title.value.trim()) { toast('Escribe primero el título', 'error'); return; }
@@ -221,7 +247,7 @@ export function newSyllabusView(ctx) {
 
   async function create() {
     try {
-      const r = await api.post('/api/syllabi', { title: title.value, emoji: emoji.value, goal: goal.value, context: context.value,
+      const r = await api.post('/api/syllabi', { title: title.value, emoji: emoji.value, goal: goal.value, context: context.value, active: activeBox.checked,
         levels: draft.levels.filter(Boolean), topics: draft.topics.filter(t => t.title.trim()) });
       toast('Temario creado');
       ctx.go(`#/temario/${r.syllabus.id}`);
@@ -234,6 +260,7 @@ export function newSyllabusView(ctx) {
       h('div.row', null, h('label.stack', null, h('span.label', null, 'Icono'), emoji), h('label.stack.grow', null, h('span.label', null, 'Título'), title)),
       h('label.stack', null, h('span.label', null, 'Objetivo y punto de partida'), goal),
       h('label.stack', null, h('span.label', null, 'Contexto de los ejemplos'), context),
+      h('label.row.between', null, h('span', null, 'Activo desde ya', h('span.small.muted.block', null, 'Si lo desmarcas, queda preparado sin lección diaria ni avisos.')), activeBox),
       h('div.row.wrap', null, ctx.state.ai ? proposeBtn : null, h('button.btn', { type: 'button', onclick: manual }, 'Hacerlo a mano'))),
     draftBox);
   return view;

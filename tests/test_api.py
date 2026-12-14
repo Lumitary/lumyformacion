@@ -218,3 +218,29 @@ def test_scheduler_notifies_lumypanel_on_failure(admin, fake_ai, monkeypatch):
     fake_ai.fail = True
     r = scheduler.tick(datetime(2026, 12, 15, 7, 0))
     assert r["errors"] and sent and "lección" in sent[0][0]
+
+
+def test_inactive_syllabus_not_studied_reviewed_or_notified(admin, tg):
+    from datetime import datetime
+    items = admin.post("/api/today/generate").json()["items"]
+    lid = items[1]["lesson"]["id"]
+    admin.post(f"/api/lessons/{lid}/complete")
+    sid = items[1]["syllabus"]["id"]
+    assert admin.patch(f"/api/syllabi/{sid}", {"active": False}).json()["syllabus"]["active"] is False
+    today = admin.get("/api/today").json()
+    assert [i["syllabus"]["id"] for i in today["items"]] == [items[0]["syllabus"]["id"]]
+    tomorrow = study.add_days(study.today(), 1)
+    assert study.review_queue(admin_row()["id"], tomorrow) == []          # sus preguntas no entran en el repaso
+    with db.tx() as conn:
+        conn.execute("UPDATE users SET telegram_chat_id='42'")
+    scheduler.tick(datetime(2026, 12, 15, 7, 30))
+    assert not any("economía" in p["text"].lower() for p in tg.sent())
+    assert admin.patch(f"/api/syllabi/{sid}", {"active": True}).json()["syllabus"]["active"] is True
+    assert len(study.review_queue(admin_row()["id"], tomorrow)) == 3
+
+
+def test_create_inactive_syllabus(admin):
+    s = admin.post("/api/syllabi", {"title": "Para más adelante", "active": False,
+                                    "topics": [{"title": "Tema 1"}]}).json()["syllabus"]
+    assert s["active"] is False
+    assert all(i["syllabus"]["id"] != s["id"] for i in admin.get("/api/today").json()["items"])

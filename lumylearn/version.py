@@ -4,10 +4,15 @@ Sube VERSION y añade la entrada al principio de CHANGES en cada entrega; CHANGE
 proyecto) se genera con `py -3 lumylearn/version.py` y un test comprueba que está al día.
 La versión se ve en la app (cabecera de «Hoy» y Ajustes → Novedades) y en /api/health."""
 
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 
 # (versión, fecha, [cambios]) — la más reciente primero.
 CHANGES = [
+    ("1.1.0", "2026-12-14", [
+        "Temarios activos e inactivos: puedes tener temarios preparados sin seguirlos. Solo los activos tienen lección del día, entran en el repaso y se envían por Telegram; los inactivos se guardan con todo su progreso hasta que los actives.",
+        "En Temarios salen separados en «Activos» e «Inactivos», cada uno con su interruptor. También en el índice de cada temario y al crear uno nuevo («Activo desde ya»).",
+        "Arreglo: las preguntas de una lección marcada como «Hecha» sin contestarlas no entraban nunca en el repaso. Ahora entran al día siguiente.",
+    ]),
     ("1.0.2", "2026-12-14", [
         "Nuevo icono de LumyLearn (birrete, libro abierto y botón de reproducir): en la pestaña del navegador, en la pantalla de entrada, en el menú lateral y en el iPhone al añadirla a la pantalla de inicio.",
         "Los enlaces al icono llevan versión para que el navegador no siga enseñando el anterior. En el iPhone, si sigue saliendo el viejo, quita la app de la pantalla de inicio y vuelve a añadirla.",

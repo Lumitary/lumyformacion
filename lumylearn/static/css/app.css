@@ -507,3 +507,8 @@ input[type=range] { width: 100%; accent-color: var(--focus); }
 .changes h3 { font-size: 16px; }
 .changes ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; display: flex; flex-direction: column; gap: 6px; }
 .auth-logo { align-self: center; border-radius: 26px; }
+.group-head h3 { font-size: 17px; }
+.group-head { margin-top: 18px; }
+.switch-row { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink-2); }
+.block { display: block; }
+.active-row { gap: 12px; }

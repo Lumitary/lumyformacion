@@ -85,7 +85,7 @@ curl.exe http://127.0.0.1:8101/api/health
 ```
 
 (En PowerShell escribe `curl.exe`, no `curl`: `curl` ahí es `Invoke-WebRequest`. También vale
-`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.0.2"`.
+`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.1.0"`.
 
 **Si no conecta:**
 
@@ -157,7 +157,7 @@ Al reiniciar, la ficha de LumyLearn aparece sola en el inicio (solo administrado
 `127.0.0.1:8101/api/health`, las tareas `\Zanarkand\LumyLearn\App` y `\Mantenimiento` y la copia diaria de
 `E:\Proyectos\LumyLearn-data\lumylearn.db` en modo «sqlite». Comprueba en LumyPanel:
 
-- El piloto de LumyLearn sale **verde** con la versión 1.0.2.
+- El piloto de LumyLearn sale **verde** con la versión 1.1.0.
 - *Ajustes → Apps → LumyLearn → Comprobar en el servidor*: todo en verde.
 - *Servidor → Copias → Ahora* en LumyLearn: la copia sale en verde.
 
@@ -165,7 +165,7 @@ Y desde LumyLearn: `py -3 -m lumylearn probar-aviso` → te llega el aviso de pr
 
 ### Paso 8. Comprobaciones finales
 
-- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.0.2"`, `"ai":"Groq"`, `"telegram":"on"`.
+- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.1.0"`, `"ai":"Groq"`, `"telegram":"on"`.
 - [ ] iPhone: Safari → `https://formacion.lumitary.dev:8443` → entrar → *Compartir → Añadir a pantalla de inicio*.
       Abre la app instalada y entra con tu usuario (la PWA guarda su propia sesión).
 - [ ] *Hoy* muestra las dos lecciones (Actimize/Archer y Economía, nivel 1). Abre una, pulsa ▶ y comprueba que se oye;

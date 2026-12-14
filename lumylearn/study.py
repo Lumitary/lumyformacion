@@ -75,10 +75,10 @@ def create_syllabus(conn, uid: str, data: dict, position: float | None = None) -
         position = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 AS p FROM syllabi WHERE user_id=?", (uid,)).fetchone()["p"]
     sid = str(uuid.uuid4())
     conn.execute("INSERT INTO syllabi (id, user_id, title, emoji, goal, context, levels, position, active, seed, created_at)"
-                 " VALUES (?,?,?,?,?,?,?,?,1,?,?)",
+                 " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                  (sid, uid, title, (data.get("emoji") or "📘").strip()[:8] or "📘", (data.get("goal") or "").strip()[:2000],
                   (data.get("context") or "").strip()[:1000], json.dumps(levels, ensure_ascii=False), position,
-                  data.get("seed") or "", db.now()))
+                  0 if data.get("active") is False else 1, data.get("seed") or "", db.now()))
     topics = data.get("topics") or []
     if not isinstance(topics, list) or len(topics) > MAX_TOPICS:
         raise ApiError(400, "invalid", "Índice no válido.")
@@ -552,7 +552,9 @@ def answer(uid: str, qid: str, choice: int, source: str = "app", day: str | None
         raise ApiError(400, "invalid", "Respuesta no válida.")
     day = day or today()
     ok = choice == q["answer"]
-    kind = "lesson" if not q["last_at"] else "review"
+    # Antes de terminar la lección, las respuestas son de la lección; después, del repaso espaciado.
+    done = db.query_one("SELECT completed_at FROM lessons WHERE id=?", (q["lesson_id"],))
+    kind = "review" if done and done["completed_at"] else "lesson"
     nxt = sm2(dict(q), ok, day)
     with db.tx() as conn:
         conn.execute("UPDATE questions SET ef=?, interval=?, reps=?, lapses=?, due=?, last_at=?, ok_count=ok_count+?,"
@@ -584,7 +586,7 @@ def review_queue(uid: str, day: str | None = None, limit: int | None = None) -> 
         return []
     return db.query("SELECT q.*, t.title AS topic_title, s.title AS syllabus_title, s.emoji FROM questions q"
                     " JOIN syllabi s ON s.id=q.syllabus_id JOIN topics t ON t.id=q.topic_id"
-                    " WHERE s.user_id=? AND q.due!='' AND q.due<=? AND q.last_at!=''"
+                    " WHERE s.user_id=? AND s.active=1 AND q.due!='' AND q.due<=?"
                     " ORDER BY q.due, q.lapses DESC, q.ef LIMIT ?", (uid, day, left))
 
 

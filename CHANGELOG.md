@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.1.0 · 2026-12-14
+
+- Temarios activos e inactivos: puedes tener temarios preparados sin seguirlos. Solo los activos tienen lección del día, entran en el repaso y se envían por Telegram; los inactivos se guardan con todo su progreso hasta que los actives.
+- En Temarios salen separados en «Activos» e «Inactivos», cada uno con su interruptor. También en el índice de cada temario y al crear uno nuevo («Activo desde ya»).
+- Arreglo: las preguntas de una lección marcada como «Hecha» sin contestarlas no entraban nunca en el repaso. Ahora entran al día siguiente.
+
 ## 1.0.2 · 2026-12-14
 
 - Nuevo icono de LumyLearn (birrete, libro abierto y botón de reproducir): en la pestaña del navegador, en la pantalla de entrada, en el menú lateral y en el iPhone al añadirla a la pantalla de inicio.

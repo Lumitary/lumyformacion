@@ -55,7 +55,7 @@ def test_review_from_chat(admin, tg):
     for qq in db.query("SELECT * FROM questions WHERE lesson_id=?", (lid,)):
         study.answer(user["id"], qq["id"], qq["answer"], day=study.add_days(study.today(), -1))
     with db.tx() as conn:
-        conn.execute("UPDATE questions SET due=?", (study.today(),))
+        conn.execute("UPDATE questions SET due=? WHERE lesson_id=?", (study.today(), lid))
     telegram.handle_update(_msg("/repaso"))
     last = tg.sent()[-1]
     assert "quedan 3" in last["text"]
