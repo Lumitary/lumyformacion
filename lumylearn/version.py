@@ -4,10 +4,14 @@ Sube VERSION y añade la entrada al principio de CHANGES en cada entrega; CHANGE
 proyecto) se genera con `py -3 lumylearn/version.py` y un test comprueba que está al día.
 La versión se ve en la app (cabecera de «Hoy» y Ajustes → Novedades) y en /api/health."""
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # (versión, fecha, [cambios]) — la más reciente primero.
 CHANGES = [
+    ("1.0.1", "2026-12-14", [
+        "Mantenimiento: «lumylearn_ctl.py restart» (y el reinicio tras actualizar) no encontraba la app en un Windows en español, porque netstat dice «ESCUCHANDO» y no «LISTENING». Ahora la encuentra en cualquier idioma y la reinicia.",
+        "DEPLOY.md: espera tras lanzar la tarea, curl.exe en PowerShell, qué mirar si la app no responde y otra forma de reiniciar con schtasks.",
+    ]),
     ("1.0.0", "2026-12-14", [
         "Primera versión de LumyLearn: formación diaria en formacion.lumitary.dev, instalable en el iPhone como app (PWA).",
         "Temarios con su índice de temas organizado por niveles, del más básico al más especializado. Se puede añadir, editar, reordenar, cambiar de nivel, saltar y repetir cada tema. Al crear un temario nuevo, la IA (Groq) propone el índice y tú lo revisas antes de guardarlo.",

@@ -97,3 +97,15 @@ def test_update_unblocks_local_changes_and_untracked(tmp_path, monkeypatch):
     assert ctl.update({"branch": "main"}, logging.getLogger("t")) is True
     assert (server / "a.txt").read_text() == "2" and (server / "b.txt").read_text() == "nuevo"
     assert list((server / "_bloqueos_git").rglob("b.txt"))
+
+
+def test_listening_pid_any_language():
+    out = """
+  Proto  Dirección local          Dirección remota        Estado           PID
+  TCP    127.0.0.1:8101         0.0.0.0:0              ESCUCHANDO       4242
+  TCP    127.0.0.1:8101         127.0.0.1:50000        ESTABLECIDA      4242
+  TCP    127.0.0.1:81010        0.0.0.0:0              ESCUCHANDO       999
+  TCP    0.0.0.0:8100           0.0.0.0:0              LISTENING        77
+"""
+    assert ctl.parse_listening(out, 8101) == ["4242"]
+    assert ctl.parse_listening(out, 8100) == ["77"]

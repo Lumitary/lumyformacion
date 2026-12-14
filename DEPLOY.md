@@ -85,7 +85,7 @@ curl.exe http://127.0.0.1:8101/api/health
 ```
 
 (En PowerShell escribe `curl.exe`, no `curl`: `curl` ahí es `Invoke-WebRequest`. También vale
-`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.0.0"`.
+`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.0.1"`.
 
 **Si no conecta:**
 
@@ -134,6 +134,13 @@ cd /d E:\Proyectos\LumyLearn
 py -3 deploy\lumylearn_ctl.py restart
 ```
 
+   Si no reinicia, hazlo con las tareas (espera ~15 s entre una y otra):
+
+```bat
+schtasks /End /TN "\Zanarkand\LumyLearn\App"
+schtasks /Run /TN "\Zanarkand\LumyLearn\App"
+```
+
    En `E:\Proyectos\LumyLearn-data\logs\app.log` debe salir «Bot de Telegram activo (@…)».
 3. En la app: *Ajustes → Telegram → Vincular* → «Abrir @…» → *Iniciar*. Vuelve a la app y pulsa «Ya lo he hecho»:
    debe salir «✅ Vinculado». Revisa la hora (07:30) y los días (L-V).
@@ -150,7 +157,7 @@ Al reiniciar, la ficha de LumyLearn aparece sola en el inicio (solo administrado
 `127.0.0.1:8101/api/health`, las tareas `\Zanarkand\LumyLearn\App` y `\Mantenimiento` y la copia diaria de
 `E:\Proyectos\LumyLearn-data\lumylearn.db` en modo «sqlite». Comprueba en LumyPanel:
 
-- El piloto de LumyLearn sale **verde** con la versión 1.0.0.
+- El piloto de LumyLearn sale **verde** con la versión 1.0.1.
 - *Ajustes → Apps → LumyLearn → Comprobar en el servidor*: todo en verde.
 - *Servidor → Copias → Ahora* en LumyLearn: la copia sale en verde.
 
@@ -158,7 +165,7 @@ Y desde LumyLearn: `py -3 -m lumylearn probar-aviso` → te llega el aviso de pr
 
 ### Paso 8. Comprobaciones finales
 
-- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.0.0"`, `"ai":"Groq"`, `"telegram":"on"`.
+- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.0.1"`, `"ai":"Groq"`, `"telegram":"on"`.
 - [ ] iPhone: Safari → `https://formacion.lumitary.dev:8443` → entrar → *Compartir → Añadir a pantalla de inicio*.
       Abre la app instalada y entra con tu usuario (la PWA guarda su propia sesión).
 - [ ] *Hoy* muestra las dos lecciones (Actimize/Archer y Economía, nivel 1). Abre una, pulsa ▶ y comprueba que se oye;

@@ -153,10 +153,16 @@ def _unblock(msg: str, log) -> bool:
 
 
 def listening_pid(port: int) -> list:
-    out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True).stdout
+    out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, errors="replace").stdout
+    return parse_listening(out, port)
+
+
+def parse_listening(out: str, port: int) -> list:
+    """PIDs que escuchan en el puerto. Vale para Windows en cualquier idioma («LISTENING», «ESCUCHANDO»…):
+    se reconoce la escucha porque la dirección remota es :0."""
     pids = set()
     for line in out.splitlines():
-        m = re.search(rf":{port}\s+\S+\s+LISTENING\s+(\d+)", line)
+        m = re.search(rf"^\s*TCP\s+\S+:{port}\s+\S+:0\s+\S+\s+(\d+)\s*$", line)
         if m:
             pids.add(m.group(1))
     return sorted(pids)

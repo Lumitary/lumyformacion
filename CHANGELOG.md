@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 1.0.1 · 2026-12-14
+
+- Mantenimiento: «lumylearn_ctl.py restart» (y el reinicio tras actualizar) no encontraba la app en un Windows en español, porque netstat dice «ESCUCHANDO» y no «LISTENING». Ahora la encuentra en cualquier idioma y la reinicia.
+- DEPLOY.md: espera tras lanzar la tarea, curl.exe en PowerShell, qué mirar si la app no responde y otra forma de reiniciar con schtasks.
+
 ## 1.0.0 · 2026-12-14
 
 - Primera versión de LumyLearn: formación diaria en formacion.lumitary.dev, instalable en el iPhone como app (PWA).
