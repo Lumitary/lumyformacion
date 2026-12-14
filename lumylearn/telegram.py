@@ -12,6 +12,7 @@ API HTTP de Telegram con urllib (sin librerías), escucha por getUpdates (long p
 import html
 import json
 import logging
+import re
 import secrets
 import threading
 from datetime import datetime, timedelta, timezone
@@ -78,7 +79,9 @@ def bot_username() -> str | None:
 
 
 def esc(v) -> str:
-    return html.escape(str(v if v is not None else ""), quote=False)
+    """Escapa para el HTML de Telegram. El texto en otro idioma ([[…]], temarios de idiomas) sale en cursiva."""
+    text = html.escape(str(v if v is not None else ""), quote=False)
+    return re.sub(r"\[\[(.+?)\]\]", r"<i>\1</i>", text, flags=re.S)
 
 
 def chunks(text: str, size: int = MAX_TEXT) -> list[str]:

@@ -243,7 +243,7 @@ def question_answer(req):
 def review(req):
     q = study.review_queue(req.user["id"])
     return {"questions": [{**study.question_public(x), "topic_title": x["topic_title"], "syllabus_title": x["syllabus_title"],
-                           "emoji": x["emoji"]} for x in q],
+                           "emoji": x["emoji"], "lang": x["lang"] or ""} for x in q],
             "done": study.review_done_today(req.user["id"]), "max": config.settings.review_max}
 
 
@@ -256,7 +256,7 @@ def progress(req):
 
 @route("GET", "/syllabi", auth="user")
 def syllabi(req):
-    return {"syllabi": study.list_syllabi(req.user["id"]), "ai": ai.enabled()}
+    return {"syllabi": study.list_syllabi(req.user["id"]), "ai": ai.enabled(), "languages": study.LANGUAGES}
 
 
 @route("POST", "/syllabi", auth="user")
@@ -265,6 +265,12 @@ def syllabus_create(req):
     with db.tx() as conn:
         sid = study.create_syllabus(conn, req.user["id"], data)
     return {"syllabus": study.syllabus_public(study.syllabus_row(req.user["id"], sid), with_topics=True)}
+
+
+@route("POST", "/syllabi/placement", auth="user")
+def syllabus_placement(req):
+    """Prueba de nivel inicial para ajustar el índice que propondrá la IA."""
+    return study.placement(req.json())
 
 
 @route("POST", "/syllabi/propose", auth="user")

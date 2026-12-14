@@ -170,7 +170,11 @@ def get_conn() -> sqlite3.Connection:
 
 
 # Columnas añadidas en versiones posteriores: (tabla, columna, definición). Se crean al arrancar (idempotente).
-ADDED_COLUMNS: list[tuple[str, str, str]] = []
+ADDED_COLUMNS: list[tuple[str, str, str]] = [
+    # 1.2.0: temarios de idiomas: kind = general | language; lang = idioma que se aprende (en-GB, it-IT…)
+    ("syllabi", "kind", "TEXT NOT NULL DEFAULT 'general'"),
+    ("syllabi", "lang", "TEXT NOT NULL DEFAULT ''"),
+]
 
 
 def migrate(conn: sqlite3.Connection) -> None:

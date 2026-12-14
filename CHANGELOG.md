@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.2.0 · 2026-12-14
+
+- Prueba de nivel al crear un temario: la IA prepara unas preguntas rápidas de varios niveles (de lo más fácil a lo más difícil, con opción «No lo sé»). Con tus respuestas estima tu nivel y propone un índice acorde: resume lo que ya dominas y empieza donde toca. También se puede proponer sin prueba o hacerlo a mano.
+- Temarios de idiomas (inglés, italiano, francés, alemán, portugués, catalán, neerlandés, japonés y chino): al crear un temario eliges «Idioma» y la lengua. El índice sigue los niveles del Marco Europeo (A1 a C1) y las lecciones explican en español con vocabulario, frases de ejemplo y preguntas en el idioma que aprendes.
+- Las frases en el idioma que aprendes se ven resaltadas en la lección, el repaso y Telegram, y al escuchar la lección se leen con una voz de ese idioma (si el iPhone la tiene instalada; si no, avisa de cómo descargarla).
+
 ## 1.1.0 · 2026-12-14
 
 - Temarios activos e inactivos: puedes tener temarios preparados sin seguirlos. Solo los activos tienen lección del día, entran en el repaso y se envían por Telegram; los inactivos se guardan con todo su progreso hasta que los actives.

@@ -21,6 +21,22 @@ MAX_SYLLABI = 30
 MAX_TOPICS = 300
 MIN_EF = 1.3
 
+# Idiomas que se pueden estudiar (código para la voz del navegador → nombre).
+LANGUAGES = {"en-GB": "inglés", "en-US": "inglés (EE. UU.)", "it-IT": "italiano", "fr-FR": "francés", "de-DE": "alemán",
+             "pt-PT": "portugués", "pt-BR": "portugués (Brasil)", "ca-ES": "catalán", "nl-NL": "neerlandés",
+             "ja-JP": "japonés", "zh-CN": "chino mandarín"}
+CEFR_LEVELS = ["A1 · Acceso", "A2 · Plataforma", "B1 · Umbral", "B2 · Avanzado", "C1 · Dominio operativo"]
+
+
+def _kind_lang(data: dict, default_kind="general", default_lang=""):
+    kind = data.get("kind", default_kind)
+    if kind not in ("general", "language"):
+        raise ApiError(400, "invalid", "Tipo de temario no válido.")
+    lang = data.get("lang", default_lang) or ""
+    if kind == "language" and lang not in LANGUAGES:
+        raise ApiError(400, "invalid", "Elige el idioma que quieres aprender.")
+    return kind, (lang if kind == "language" else "")
+
 
 def today(now: datetime | None = None) -> str:
     return (now or datetime.now()).strftime("%Y-%m-%d")
@@ -70,15 +86,16 @@ def create_syllabus(conn, uid: str, data: dict, position: float | None = None) -
         raise ApiError(400, "invalid", "Ponle un título al temario.")
     if conn.execute("SELECT COUNT(*) AS n FROM syllabi WHERE user_id=?", (uid,)).fetchone()["n"] >= MAX_SYLLABI:
         raise ApiError(400, "too_many", f"Como mucho {MAX_SYLLABI} temarios.")
-    levels = _clean_levels(data.get("levels"))
+    kind, lang = _kind_lang(data)
+    levels = _clean_levels(data.get("levels") or (CEFR_LEVELS if kind == "language" else None))
     if position is None:
         position = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 AS p FROM syllabi WHERE user_id=?", (uid,)).fetchone()["p"]
     sid = str(uuid.uuid4())
-    conn.execute("INSERT INTO syllabi (id, user_id, title, emoji, goal, context, levels, position, active, seed, created_at)"
-                 " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    conn.execute("INSERT INTO syllabi (id, user_id, title, emoji, goal, context, levels, position, active, seed, created_at,"
+                 " kind, lang) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  (sid, uid, title, (data.get("emoji") or "📘").strip()[:8] or "📘", (data.get("goal") or "").strip()[:2000],
                   (data.get("context") or "").strip()[:1000], json.dumps(levels, ensure_ascii=False), position,
-                  0 if data.get("active") is False else 1, data.get("seed") or "", db.now()))
+                  0 if data.get("active") is False else 1, data.get("seed") or "", db.now(), kind, lang))
     topics = data.get("topics") or []
     if not isinstance(topics, list) or len(topics) > MAX_TOPICS:
         raise ApiError(400, "invalid", "Índice no válido.")
@@ -136,6 +153,7 @@ def syllabus_public(row, with_topics=False) -> dict:
     levels = json.loads(row["levels"] or "[]")
     out = {"id": row["id"], "title": row["title"], "emoji": row["emoji"], "goal": row["goal"], "context": row["context"],
            "levels": levels, "active": bool(row["active"]), "position": row["position"],
+           "kind": row["kind"], "lang": row["lang"], "lang_name": LANGUAGES.get(row["lang"], ""),
            "total": counts["total"] or 0, "done": counts["done"] or 0, "skipped": counts["skipped"] or 0,
            "next": {"id": nt["id"], "title": nt["title"], "level": nt["level"]} if nt else None,
            "current_level": nt["level"] if nt else len(levels)}
@@ -164,6 +182,8 @@ def update_syllabus(uid: str, sid: str, data: dict) -> None:
             fields[key] = v or ("📘" if key == "emoji" else "")
     if "active" in data:
         fields["active"] = 1 if data["active"] else 0
+    if "kind" in data or "lang" in data:
+        fields["kind"], fields["lang"] = _kind_lang(data, row["kind"], row["lang"])
     if "levels" in data:
         levels = _clean_levels(data["levels"])
         maxlv = db.query_one("SELECT COALESCE(MAX(level), 1) AS m FROM topics WHERE syllabus_id=?", (sid,))["m"]
@@ -323,12 +343,29 @@ Incluye de 3 a 5 preguntas tipo test que comprueben comprensión (no memoria lit
 las opciones de longitud parecida y la correcta en posiciones variadas."""
 
 
+LANG_LESSON_SYSTEM = """Eres un profesor de idiomas nativo y experto en enseñar a hispanohablantes de España. Preparas \
+lecciones diarias cortas que se leen en el móvil o se escuchan con la voz del navegador mientras se pasea, así que:
+- Explica en español de España, en párrafos cortos, sin tablas, sin emojis ni Markdown salvo saltos de línea.
+- TODO texto en el idioma que se aprende va entre dobles corchetes, p. ej. [[I have been working]]: así la app lo pinta \
+distinto y lo lee con la voz de ese idioma. Nunca pongas español dentro de los corchetes.
+- Ajusta el vocabulario y la gramática al nivel MCER indicado; no repitas lo de las lecciones anteriores.
+Responde SOLO con un objeto JSON con estas claves:
+{"title": "título breve en español",
+ "explanation": "explicación de 350 a 600 palabras en 4-8 párrafos separados por una línea en blanco, con ejemplos [[en el idioma]] y su traducción",
+ "example": "un diálogo o texto breve y realista en el idioma (entre [[ ]] cada frase), seguido de su traducción al español en otro párrafo",
+ "key_points": ["de 4 a 8 expresiones o palabras clave con el formato [[expresión]] — traducción"],
+ "questions": [{"question": "pregunta", "options": ["4 respuestas"], "answer": 0, "explain": "por qué, una o dos frases"}]}
+Incluye de 3 a 5 preguntas tipo test que mezclen vocabulario, gramática (rellenar el hueco) y comprensión del ejemplo, \
+con una sola respuesta correcta y la correcta en posiciones variadas."""
+
+
 def _lesson_prompt(t, syl, levels: list[str]) -> str:
     done = db.query("SELECT title FROM topics WHERE syllabus_id=? AND status='done' ORDER BY done_at DESC LIMIT 6", (syl["id"],))
     after = db.query("SELECT title FROM topics WHERE syllabus_id=? AND status='pending' AND id!=? ORDER BY level, position LIMIT 3",
                      (syl["id"], t["id"]))
     level = levels[t["level"] - 1] if 0 < t["level"] <= len(levels) else f"Nivel {t['level']}"
-    lines = [f"Temario: {syl['title']}",
+    lines = [f"Idioma que se aprende: {LANGUAGES.get(syl['lang'], syl['lang'])} ({syl['lang']})"] if syl["kind"] == "language" else []
+    lines += [f"Temario: {syl['title']}",
              f"Objetivo y punto de partida de quien estudia: {syl['goal'] or '(no indicado)'}",
              f"Contexto de los ejemplos: {syl['context'] or 'general'}",
              f"Nivel de esta lección: {level} (niveles del temario: {', '.join(levels)})",
@@ -384,7 +421,8 @@ def generate_lesson(tid: str, force: bool = False) -> str:
             return old["id"]
         syl = db.query_one("SELECT * FROM syllabi WHERE id=?", (t["syllabus_id"],))
         levels = json.loads(syl["levels"] or "[]")
-        data = validate_lesson(ai.chat_json(LESSON_SYSTEM, _lesson_prompt(t, syl, levels), max_tokens=3500))
+        system = LANG_LESSON_SYSTEM if syl["kind"] == "language" else LESSON_SYSTEM
+        data = validate_lesson(ai.chat_json(system, _lesson_prompt(t, syl, levels), max_tokens=3500))
         with db.tx() as conn:
             if old:
                 lid = old["id"]
@@ -408,7 +446,7 @@ def generate_lesson(tid: str, force: bool = False) -> str:
 
 
 def lesson_row(uid: str, lid: str):
-    row = db.query_one("SELECT l.*, s.user_id, s.title AS syllabus_title, s.emoji, s.levels, t.level, t.title AS topic_title,"
+    row = db.query_one("SELECT l.*, s.user_id, s.title AS syllabus_title, s.emoji, s.levels, s.lang, t.level, t.title AS topic_title,"
                        " t.status AS topic_status FROM lessons l JOIN syllabi s ON s.id=l.syllabus_id"
                        " JOIN topics t ON t.id=l.topic_id WHERE l.id=? AND s.user_id=?", (lid, uid))
     if not row:
@@ -428,7 +466,7 @@ def lesson_public(row) -> dict:
     levels = json.loads(row["levels"] or "[]")
     qs = db.query("SELECT * FROM questions WHERE lesson_id=? ORDER BY rowid", (row["id"],))
     return {"id": row["id"], "title": row["title"], "topic_title": row["topic_title"], "topic_id": row["topic_id"],
-            "syllabus_id": row["syllabus_id"], "syllabus_title": row["syllabus_title"], "emoji": row["emoji"],
+            "syllabus_id": row["syllabus_id"], "syllabus_title": row["syllabus_title"], "emoji": row["emoji"], "lang": row["lang"],
             "level": row["level"], "level_name": levels[row["level"] - 1] if 0 < row["level"] <= len(levels) else "",
             "explanation": row["explanation"], "example": row["example"], "key_points": json.loads(row["key_points"] or "[]"),
             "created_at": row["created_at"], "completed_at": row["completed_at"], "first_day": row["first_day"],
@@ -584,7 +622,7 @@ def review_queue(uid: str, day: str | None = None, limit: int | None = None) -> 
     left = (limit if limit is not None else config.settings.review_max) - review_done_today(uid, day)
     if left <= 0:
         return []
-    return db.query("SELECT q.*, t.title AS topic_title, s.title AS syllabus_title, s.emoji FROM questions q"
+    return db.query("SELECT q.*, t.title AS topic_title, s.title AS syllabus_title, s.emoji, s.lang FROM questions q"
                     " JOIN syllabi s ON s.id=q.syllabus_id JOIN topics t ON t.id=q.topic_id"
                     " WHERE s.user_id=? AND s.active=1 AND q.due!='' AND q.due<=?"
                     " ORDER BY q.due, q.lapses DESC, q.ef LIMIT ?", (uid, day, left))
@@ -660,22 +698,123 @@ PROPOSE_SYSTEM = """Eres un diseñador de planes de estudio. Propón el índice 
 lección de unos 5 minutos al día) en español de España, organizado en niveles del más básico al más especializado. \
 Cada tema debe poder explicarse en una lección corta; ordénalos para que cada uno se apoye en los anteriores. No \
 inventes nombres de productos o normas que no existan.
+Si te dan el resultado de una prueba de nivel, adapta el índice: no dediques temas a lo que ya domina (como mucho un \
+tema de repaso al principio), empieza en su nivel real y refuerza los puntos que ha fallado.
 Responde SOLO con un objeto JSON:
 {"levels": [{"name": "Nivel 1 · Fundamentos", "topics": [{"title": "título del tema", "summary": "qué debe cubrir, una frase"}]}]}
 Entre 3 y 5 niveles y entre 6 y 12 temas por nivel."""
 
+LANG_PROPOSE_SYSTEM = """Eres un profesor de idiomas que diseña cursos para hispanohablantes de España con una lección \
+diaria de unos 5 minutos. Organiza el índice por niveles del MCER (A1, A2, B1, B2, C1), mezclando en cada nivel \
+gramática, vocabulario por situaciones, comprensión, pronunciación y expresiones útiles, cada una en temas cortos y \
+ordenados para que se apoyen en los anteriores.
+Si te dan el resultado de una prueba de nivel, empieza en el nivel real de la persona (los niveles que ya domina no \
+llevan temas, salvo un repaso breve) y refuerza lo que ha fallado.
+Responde SOLO con un objeto JSON:
+{"levels": [{"name": "B1 · Umbral", "topics": [{"title": "título del tema en español", "summary": "qué debe cubrir, una frase"}]}]}
+Entre 2 y 5 niveles y entre 8 y 14 temas por nivel."""
 
-def propose(data: dict) -> dict:
+PLACEMENT_SYSTEM = """Preparas una prueba de nivel corta, en español de España, para decidir desde qué nivel empezar un \
+temario de formación. Haz 8 preguntas tipo test, de más fácil a más difícil: 2 de nivel 1 (básico), 2 de nivel 2 \
+(intermedio), 2 de nivel 3 (avanzado) y 2 de nivel 4 (especializado). Que comprueben comprensión, no memoria literal.
+Responde SOLO con un objeto JSON:
+{"questions": [{"question": "pregunta", "options": ["4 respuestas"], "answer": 0, "level": 1, "explain": "una frase"}]}"""
+
+LANG_PLACEMENT_SYSTEM = """Preparas una prueba de nivel corta de un idioma para una persona hispanohablante de España. \
+Haz 10 preguntas tipo test, de más fácil a más difícil, 2 por nivel MCER: A1 (level 1), A2 (level 2), B1 (level 3), \
+B2 (level 4) y C1 (level 5): vocabulario, gramática (rellenar el hueco) y comprensión de frases cortas. El texto en el \
+idioma va entre dobles corchetes, p. ej. [[She ___ to work every day]]; los enunciados, en español.
+Responde SOLO con un objeto JSON:
+{"questions": [{"question": "pregunta", "options": ["4 respuestas"], "answer": 0, "level": 1, "explain": "una frase"}]}"""
+
+
+def _course_header(data: dict) -> tuple[str, str, str]:
     title = (data.get("title") or "").strip()[:80]
     if not title:
         raise ApiError(400, "invalid", "Escribe de qué quieres el temario.")
     if not ai.enabled():
         raise ApiError(503, "no_ai", "La IA no está configurada: crea el índice a mano.")
-    prompt = (f"Temario: {title}\nObjetivo y punto de partida: {(data.get('goal') or '').strip()[:2000] or '(no indicado)'}\n"
-              f"Contexto de los ejemplos: {(data.get('context') or '').strip()[:1000] or 'general'}\n"
-              "Empieza desde el nivel más básico.")
+    kind, lang = _kind_lang(data)
+    head = f"Temario: {title}\n"
+    if kind == "language":
+        head += f"Idioma que se aprende: {LANGUAGES[lang]} ({lang})\n"
+    head += (f"Objetivo y punto de partida: {(data.get('goal') or '').strip()[:2000] or '(no indicado)'}\n"
+             f"Contexto de los ejemplos: {(data.get('context') or '').strip()[:1000] or 'general'}\n")
+    return kind, lang, head
+
+
+def placement(data: dict) -> dict:
+    """Prueba de nivel inicial (la IA prepara preguntas de varios niveles) para ajustar el índice propuesto."""
+    kind, _, head = _course_header(data)
+    system = LANG_PLACEMENT_SYSTEM if kind == "language" else PLACEMENT_SYSTEM
     try:
-        raw = ai.chat_json(PROPOSE_SYSTEM, prompt, max_tokens=3500)
+        raw = ai.chat_json(system, head, max_tokens=2500)
+    except ai.AIError as e:
+        raise ApiError(502, "ai_error", f"La IA no ha podido preparar la prueba: {e}")
+    nlevels = 5 if kind == "language" else 4
+    out = []
+    for q in raw.get("questions") or []:
+        if not isinstance(q, dict):
+            continue
+        clean = _clean_questions([q])
+        if not clean:
+            continue
+        try:
+            level = min(max(int(q.get("level") or 1), 1), nlevels)
+        except (TypeError, ValueError):
+            level = 1
+        out.append({**clean[0], "level": level})
+    if len(out) < 4:
+        raise ApiError(502, "ai_error", "La IA no ha devuelto una prueba válida. Prueba otra vez.")
+    out.sort(key=lambda x: x["level"])
+    return {"questions": out[:12], "levels": nlevels}
+
+
+def placement_result(answers) -> dict:
+    """Corrige la prueba (respuestas que manda la app) y estima el nivel: el más alto con al menos la mitad bien,
+    sin haber suspendido uno anterior. choice = -1 es «No lo sé»."""
+    by_level: dict[int, list[bool]] = {}
+    lines = []
+    for a in answers if isinstance(answers, list) else []:
+        if not isinstance(a, dict):
+            continue
+        try:
+            level, choice, answer = int(a.get("level") or 1), int(a.get("choice")), int(a.get("answer"))
+        except (TypeError, ValueError):
+            continue
+        ok = choice == answer
+        by_level.setdefault(level, []).append(ok)
+        opts = a.get("options") if isinstance(a.get("options"), list) else []
+        given = "no lo sabe" if choice < 0 else (str(opts[choice])[:120] if 0 <= choice < len(opts) else "?")
+        lines.append(f"- (nivel {level}) {str(a.get('question') or '')[:200]} → {'BIEN' if ok else 'MAL'} (respondió: {given})")
+    reached = 0
+    for level in sorted(by_level):
+        res = by_level[level]
+        if sum(res) * 2 >= len(res):
+            reached = level
+        else:
+            break
+    total = sum(len(v) for v in by_level.values())
+    right = sum(sum(v) for v in by_level.values())
+    return {"right": right, "total": total, "level": reached, "lines": lines,
+            "by_level": {str(k): {"ok": sum(v), "total": len(v)} for k, v in sorted(by_level.items())}}
+
+
+def propose(data: dict) -> dict:
+    kind, lang, head = _course_header(data)
+    prompt = head
+    result = None
+    if data.get("placement"):
+        result = placement_result(data["placement"])
+        names = CEFR_LEVELS if kind == "language" else ["básico", "intermedio", "avanzado", "especializado"]
+        lvl = names[result["level"] - 1] if result["level"] else "por debajo del primer nivel (empieza desde cero)"
+        prompt += (f"Resultado de la prueba de nivel: {result['right']} de {result['total']} bien. "
+                   f"Nivel alcanzado: {lvl}.\nRespuestas:\n" + "\n".join(result["lines"]) + "\n")
+    else:
+        prompt += "Empieza desde el nivel más básico.\n"
+    system = LANG_PROPOSE_SYSTEM if kind == "language" else PROPOSE_SYSTEM
+    try:
+        raw = ai.chat_json(system, prompt, max_tokens=4000)
     except ai.AIError as e:
         raise ApiError(502, "ai_error", f"La IA no ha podido proponer el índice: {e}")
     levels, topics = [], []
@@ -689,4 +828,7 @@ def propose(data: dict) -> dict:
                                "summary": str(t.get("summary") or "").strip()[:600]})
     if not topics:
         raise ApiError(502, "ai_error", "La IA no ha devuelto un índice válido. Prueba otra vez.")
-    return {"levels": levels[:8], "topics": topics[:MAX_TOPICS]}
+    out = {"levels": levels[:8], "topics": topics[:MAX_TOPICS]}
+    if result:
+        out["placement"] = {k: result[k] for k in ("right", "total", "level", "by_level")}
+    return out

@@ -1,11 +1,14 @@
 // Temarios: lista, índice por niveles (editable) y creación con propuesta de la IA.
 import { api } from '../api.js';
-import { h } from '../util.js';
+import { h, rich } from '../util.js';
 import { icon } from '../icons.js';
 import { page } from '../shell.js';
 import { toast, confirmDialog, openMenu, openModal, promptDialog } from '../ui.js';
 
 const DEFAULT_LEVELS = ['Nivel 1 · Fundamentos', 'Nivel 2 · Intermedio', 'Nivel 3 · Avanzado', 'Nivel 4 · Especializado'];
+const CEFR_LEVELS = ['A1 · Acceso', 'A2 · Plataforma', 'B1 · Umbral', 'B2 · Avanzado', 'C1 · Dominio operativo'];
+const LETTERS = 'ABCD';
+const LANGS = { 'en-GB': 'inglés', 'it-IT': 'italiano', 'fr-FR': 'francés', 'de-DE': 'alemán', 'pt-PT': 'portugués' };
 const STATUS = { done: ['check', 'Hecho'], skipped: ['skip', 'Saltado'], pending: ['', ''] };
 
 function bar(done, total) {
@@ -37,7 +40,7 @@ export function syllabiView(ctx) {
     return h('div.syl-card', { class: s.active ? '' : 'paused' },
       h('a.syl-main', { href: `#/temario/${s.id}` },
         h('div.lc-head', null, h('span.emoji', null, s.emoji), h('b.grow', null, s.title)),
-        h('p.muted.small', null, `${s.done} de ${s.total} temas · ${s.levels[s.current_level - 1] || ''}`),
+        h('p.muted.small', null, `${s.lang_name ? `Idioma: ${s.lang_name} · ` : ''}${s.done} de ${s.total} temas · ${s.levels[s.current_level - 1] || ''}`),
         bar(s.done, s.total),
         s.next ? h('p.small', null, 'Siguiente: ', h('b', null, s.next.title)) : h('p.small', null, '🎉 Terminado')),
       h('div.syl-side', null,
@@ -211,27 +214,108 @@ export function newSyllabusView(ctx) {
   const emoji = h('input.field', { value: '📘', maxlength: 8, style: { width: '80px' } });
   const goal = h('textarea.field', { rows: 3, placeholder: 'Para qué lo quieres y desde dónde partes (lo usa la IA para el nivel y los ejemplos)' });
   const context = h('textarea.field', { rows: 2, placeholder: 'p. ej. ejemplos en contexto bancario' });
-  let draft = null;           // { levels: [...], topics: [{level,title,summary}] }
+  let draft = null;           // { levels: [...], topics: [{level,title,summary}], placement? }
+  let languages = LANGS;
   const draftBox = h('div');
+  const testBox = h('div');
   const activeBox = h('input', { type: 'checkbox', class: 'toggle', checked: true });
 
-  async function propose(btn) {
-    if (!title.value.trim()) { toast('Escribe primero el título', 'error'); return; }
-    btn.disabled = true; btn.textContent = 'La IA está preparando el índice…';
+  // Tipo de temario: general o idioma (con el idioma que se aprende).
+  const kindSel = h('select.field', { onchange: () => kindChanged() },
+    h('option', { value: 'general' }, 'General (un tema o materia)'),
+    h('option', { value: 'language' }, 'Idioma (inglés, italiano…)'));
+  const langSel = h('select.field');
+  const langRow = h('label.stack', { hidden: true }, h('span.label', null, 'Idioma que quieres aprender'), langSel);
+  const fillLangs = () => langSel.replaceChildren(...Object.entries(languages).map(([code, name]) =>
+    h('option', { value: code, selected: code === (langSel.value || 'en-GB') }, `${name[0].toUpperCase()}${name.slice(1)}`)));
+  fillLangs();
+  api.get('/api/syllabi').then(r => { if (r.languages) { languages = r.languages; fillLangs(); } }).catch(() => {});
+  const isLang = () => kindSel.value === 'language';
+  function kindChanged() {
+    langRow.hidden = !isLang();
+    if (isLang()) {
+      if (emoji.value === '📘') emoji.value = '🗣️';
+      title.placeholder = 'p. ej. Inglés para reuniones de trabajo';
+      goal.placeholder = 'Para qué lo quieres (viajar, trabajo…) y qué nivel crees tener';
+      context.placeholder = 'p. ej. situaciones de oficina y banca';
+    } else {
+      if (emoji.value === '🗣️') emoji.value = '📘';
+      title.placeholder = 'p. ej. Python para análisis de datos';
+      goal.placeholder = 'Para qué lo quieres y desde dónde partes (lo usa la IA para el nivel y los ejemplos)';
+      context.placeholder = 'p. ej. ejemplos en contexto bancario';
+    }
+  }
+  const header = () => ({ title: title.value, goal: goal.value, context: context.value, kind: kindSel.value, lang: isLang() ? langSel.value : '' });
+  const busy = (btn, text) => { const old = btn.textContent; btn.disabled = true; btn.textContent = text; return () => { btn.disabled = false; btn.textContent = old; }; };
+
+  async function propose(btn, placement = null) {
+    if (!title.value.trim() && !isLang()) { toast('Escribe primero el título', 'error'); return; }
+    if (!title.value.trim()) title.value = `${langSel.selectedOptions[0].textContent}`;
+    const done = busy(btn, 'La IA está preparando el índice…');
     try {
-      draft = await api.postSlow('/api/syllabi/propose', { title: title.value, goal: goal.value, context: context.value }, 180000);
+      draft = await api.postSlow('/api/syllabi/propose', { ...header(), placement }, 180000);
+      if (placement) testBox.replaceChildren();
       paintDraft();
-    } catch (e) { toast(e.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Proponer índice con IA'; }
+    } catch (e) { toast(e.message, 'error'); } finally { done(); }
+  }
+
+  // Prueba de nivel: la IA prepara preguntas de varios niveles; con las respuestas ajusta el índice.
+  async function startTest(btn) {
+    if (!title.value.trim() && !isLang()) { toast('Escribe primero el título', 'error'); return; }
+    if (!title.value.trim()) title.value = `${langSel.selectedOptions[0].textContent}`;
+    const done = busy(btn, 'La IA está preparando la prueba…');
+    try {
+      const test = await api.postSlow('/api/syllabi/placement', header(), 180000);
+      draft = null; draftBox.replaceChildren();
+      paintTest(test.questions);
+    } catch (e) { toast(e.message, 'error'); } finally { done(); }
+  }
+
+  function paintTest(questions) {
+    const lang = isLang() ? langSel.value : '';
+    const choices = questions.map(() => null);
+    const counter = h('span.small.muted');
+    const sendBtn = h('button.btn.primary.wide', { type: 'button', onclick: () => {
+      if (choices.some(c => c === null)) { toast('Contesta todas (o marca «No lo sé»)', 'error'); return; }
+      propose(sendBtn, questions.map((q, i) => ({ question: q.question, options: q.options, answer: q.answer, level: q.level, choice: choices[i] })));
+    } }, icon('sparkle'), 'Ver mi nivel y proponer el índice');
+    const sync = () => { counter.textContent = `${choices.filter(c => c !== null).length} de ${questions.length} contestadas`; };
+    const qNode = (q, i) => {
+      const opts = h('div.options');
+      const paint = () => opts.replaceChildren(
+        ...q.options.map((o, k) => h('button', { type: 'button', class: `opt${choices[i] === k ? ' chosen' : ''}`, onclick: () => { choices[i] = k; paint(); sync(); } },
+          h('span.letter', null, LETTERS[k]), h('span', null, rich(o, lang)))),
+        h('button', { type: 'button', class: `opt dunno${choices[i] === -1 ? ' chosen' : ''}`, onclick: () => { choices[i] = -1; paint(); sync(); } },
+          h('span.letter', null, '?'), h('span', null, 'No lo sé')));
+      paint();
+      return h('div.question', null, h('p.q-text', null, h('b', null, `${i + 1}. `), rich(q.question, lang)), opts);
+    };
+    testBox.replaceChildren(h('section.quiz', null,
+      h('h3', null, icon('quiz', 20), 'Prueba de nivel'),
+      h('p.small.muted', null, 'Van de lo más fácil a lo más difícil. Si no sabes una, marca «No lo sé»: es mejor que adivinar, así el temario empieza donde toca. No cuenta para tu progreso.'),
+      ...questions.map(qNode), counter, sendBtn));
+    sync();
+    testBox.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   function manual() {
-    draft = { levels: [...DEFAULT_LEVELS], topics: [] };
+    testBox.replaceChildren();
+    draft = { levels: [...(isLang() ? CEFR_LEVELS : DEFAULT_LEVELS)], topics: [] };
     paintDraft();
+  }
+
+  function placementSummary(p) {
+    const names = isLang() ? CEFR_LEVELS : DEFAULT_LEVELS;
+    const lvl = p.level ? names[p.level - 1] || `Nivel ${p.level}` : 'desde cero';
+    return h('div.notice.placement', null, icon('sparkle', 18),
+      h('div', null, h('b', null, `Prueba de nivel: ${p.right} de ${p.total} bien · nivel estimado: ${lvl}`),
+        h('p.small.muted', null, p.level ? 'El índice salta o resume lo que ya dominas y profundiza a partir de ahí.' : 'El índice empieza por lo más básico.')));
   }
 
   function paintDraft() {
     draftBox.replaceChildren(
       h('h3.section-title', null, 'Revisa el índice'),
+      draft.placement ? placementSummary(draft.placement) : null,
       h('p.small.muted', null, 'Cambia los títulos, quita lo que sobre o añade temas. Podrás seguir editándolo después.'),
       ...draft.levels.map((name, i) => {
         const lv = i + 1;
@@ -243,25 +327,32 @@ export function newSyllabusView(ctx) {
           h('button.link', { type: 'button', onclick: () => { draft.topics.push({ level: lv, title: 'Nuevo tema', summary: '' }); paintDraft(); } }, '+ Añadir tema'));
       }),
       h('button.btn.primary.wide', { type: 'button', onclick: create }, icon('check'), 'Crear temario'));
+    draftBox.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   async function create() {
+    if (!title.value.trim()) { toast('Escribe el título', 'error'); return; }
     try {
-      const r = await api.post('/api/syllabi', { title: title.value, emoji: emoji.value, goal: goal.value, context: context.value, active: activeBox.checked,
+      const r = await api.post('/api/syllabi', { ...header(), emoji: emoji.value, active: activeBox.checked,
         levels: draft.levels.filter(Boolean), topics: draft.topics.filter(t => t.title.trim()) });
       toast('Temario creado');
       ctx.go(`#/temario/${r.syllabus.id}`);
     } catch (e) { toast(e.message, 'error'); }
   }
 
-  const proposeBtn = h('button.btn.primary', { type: 'button', onclick: () => propose(proposeBtn) }, 'Proponer índice con IA');
+  const testBtn = h('button.btn.primary', { type: 'button', onclick: () => startTest(testBtn) }, 'Hacer prueba de nivel');
+  const proposeBtn = h('button.btn', { type: 'button', onclick: () => propose(proposeBtn) }, 'Proponer sin prueba');
   body.append(
     h('div.panel.stack', null,
+      h('label.stack', null, h('span.label', null, 'Tipo'), kindSel),
+      langRow,
       h('div.row', null, h('label.stack', null, h('span.label', null, 'Icono'), emoji), h('label.stack.grow', null, h('span.label', null, 'Título'), title)),
       h('label.stack', null, h('span.label', null, 'Objetivo y punto de partida'), goal),
       h('label.stack', null, h('span.label', null, 'Contexto de los ejemplos'), context),
       h('label.row.between', null, h('span', null, 'Activo desde ya', h('span.small.muted.block', null, 'Si lo desmarcas, queda preparado sin lección diaria ni avisos.')), activeBox),
-      h('div.row.wrap', null, ctx.state.ai ? proposeBtn : null, h('button.btn', { type: 'button', onclick: manual }, 'Hacerlo a mano'))),
+      ctx.state.ai ? h('p.small.muted', null, 'La prueba de nivel son unas preguntas rápidas para que el temario empiece en tu nivel y no repita lo que ya sabes.') : null,
+      h('div.row.wrap', null, ctx.state.ai ? testBtn : null, ctx.state.ai ? proposeBtn : null, h('button.btn', { type: 'button', onclick: manual }, 'Hacerlo a mano'))),
+    testBox,
     draftBox);
   return view;
 }

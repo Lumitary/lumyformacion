@@ -1,6 +1,6 @@
 // Repaso espaciado: las preguntas que tocan hoy, de una en una.
 import { api } from '../api.js';
-import { h } from '../util.js';
+import { h, rich } from '../util.js';
 import { icon } from '../icons.js';
 import { page } from '../shell.js';
 import { toast } from '../ui.js';
@@ -42,7 +42,7 @@ export function reviewView(ctx) {
     const next = h('button.btn.primary.wide', { type: 'button', onclick: () => { i += 1; show(); } }, i + 1 < queue.length ? 'Siguiente' : 'Terminar');
     const feedback = h('div.feedback');
     const opts = h('div.options', null, q.options.map((o, k) => h('button', { type: 'button', class: 'opt', onclick: () => answer(k) },
-      h('span.letter', null, LETTERS[k]), h('span', null, o))));
+      h('span.letter', null, LETTERS[k]), h('span', null, rich(o, q.lang)))));
     async function answer(k) {
       opts.querySelectorAll('button').forEach(b => { b.disabled = true; });
       try {
@@ -51,7 +51,7 @@ export function reviewView(ctx) {
         opts.children[r.answer].classList.add('right');
         if (!r.ok) opts.children[k].classList.add('wrong');
         const when = r.interval === 1 ? 'mañana' : `en ${r.interval} días`;
-        feedback.replaceChildren(h('p.explain', null, r.ok ? '✅ ¡Correcto! ' : '❌ No. ', r.explain || ''),
+        feedback.replaceChildren(h('p.explain', null, r.ok ? '✅ ¡Correcto! ' : '❌ No. ', rich(r.explain || '', q.lang)),
           h('p.small.muted', null, `Vuelve ${when}.`), next);
       } catch (e) {
         toast(e.message, 'error');
@@ -62,7 +62,7 @@ export function reviewView(ctx) {
       h('div.review-progress', null, h('span', null, `${i + 1} de ${queue.length}`), h('div.pbar', null, h('span.pbar-fill', { style: { width: `${Math.round(i / queue.length * 100)}%` } }))),
       h('div.question.big', null,
         h('p.lesson-meta', null, `${q.emoji} ${q.syllabus_title} · `, h('a', { href: `#/leccion/${q.lesson_id}` }, q.topic_title)),
-        h('p.q-text', null, q.question), opts, feedback));
+        h('p.q-text', null, rich(q.question, q.lang)), opts, feedback));
   }
 
   load().catch(e => body.replaceChildren(h('p.form-error', null, e.message)));

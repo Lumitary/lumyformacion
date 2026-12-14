@@ -20,6 +20,27 @@ export function onVoices(fn) {
   synth.addEventListener?.('voiceschanged', fn);
 }
 
+// Voz para otro idioma (temarios de idiomas): la de ese país si la hay, si no cualquiera de ese idioma.
+export function voiceFor(lang) {
+  if (!supported || !lang) return null;
+  const all = synth.getVoices();
+  const norm = v => (v.lang || '').replace('_', '-').toLowerCase();
+  const want = lang.toLowerCase();
+  return all.find(v => norm(v) === want) || all.find(v => norm(v).startsWith(want.split('-')[0])) || null;
+}
+
+// Un párrafo → trozos {t, lang}. Lo que va entre [[ ]] está en el idioma que se aprende.
+function splitMixed(text, lang) {
+  const out = [];
+  text.split(/(\[\[.+?\]\])/s).forEach(seg => {
+    if (!seg.trim()) return;
+    const foreign = /^\[\[.+\]\]$/s.test(seg);
+    const clean = foreign ? seg.slice(2, -2) : seg;
+    splitChunks(clean).forEach(t => out.push({ t, lang: foreign && lang ? lang : '' }));
+  });
+  return out;
+}
+
 function splitChunks(text, max = 220) {
   const out = [];
   for (const sentence of text.match(/[^.!?;:]+[.!?;:]*\s*/g) || [text]) {
@@ -49,11 +70,11 @@ class Reader {
     this.token = 0;
   }
 
-  load(key, paragraphs) {
+  load(key, paragraphs, lang = '') {
     if (this.key === key) return;
     this.stop();
     this.key = key;
-    this.paras = paragraphs.map(p => splitChunks(p)).filter(p => p.length);
+    this.paras = paragraphs.map(p => splitMixed(p, lang)).filter(p => p.length);
     this.p = 0; this.c = 0;
     this.emit();
   }
@@ -70,10 +91,11 @@ class Reader {
     if (!this.paras.length) return;
     if (this.p >= this.paras.length) { this.finish(); return; }
     const token = ++this.token;
-    const u = new SpeechSynthesisUtterance(this.paras[this.p][this.c]);
-    const v = this.voice();
+    const chunk = this.paras[this.p][this.c];
+    const u = new SpeechSynthesisUtterance(chunk.t);
+    const v = chunk.lang ? voiceFor(chunk.lang) : this.voice();
     if (v) u.voice = v;
-    u.lang = v?.lang || 'es-ES';
+    u.lang = v?.lang || chunk.lang || 'es-ES';
     u.rate = this.rate;
     u.onend = () => {
       if (token !== this.token || this.state !== 'playing') return;

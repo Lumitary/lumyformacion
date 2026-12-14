@@ -99,3 +99,9 @@ const nativeReplace = Element.prototype.replaceChildren;
 Element.prototype.replaceChildren = function (...kids) {
   return nativeReplace.apply(this, kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
 };
+
+/** Texto con fragmentos [[en otro idioma]] → nodos (los fragmentos, en cursiva y con su idioma para lectores). */
+export function rich(text, lang = '') {
+  return String(text || '').split(/(\[\[.+?\]\])/s).filter(Boolean).map(seg =>
+    /^\[\[.+\]\]$/s.test(seg) ? h('em.foreign', { lang: lang || null }, seg.slice(2, -2)) : seg);
+}

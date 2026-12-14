@@ -89,7 +89,11 @@ class FakeAI:
         if self.fail:
             raise OSError("IA caída (prueba)")
         system = body["messages"][0]["content"]
-        if "diseñador de planes" in system:
+        if "prueba de nivel corta" in system:
+            n = 5 if "MCER" in system else 4
+            content = {"questions": [{"question": f"Nivel {lv} [[q{k}]]", "options": ["a", "b", "c", "d"], "answer": k % 4,
+                                      "level": lv, "explain": "x"} for lv in range(1, n + 1) for k in range(2)]}
+        elif "diseñador de planes" in system or "diseña cursos" in system:
             content = {"levels": [{"name": "Básico", "topics": [{"title": "Tema A", "summary": "a"}, {"title": "Tema B"}]},
                                   {"name": "Avanzado", "topics": [{"title": "Tema C"}]}]}
         else:

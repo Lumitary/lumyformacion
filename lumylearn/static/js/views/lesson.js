@@ -1,10 +1,10 @@
 // Lección: explicación, ejemplo, ideas clave, reproductor de voz y preguntas.
 import { api } from '../api.js';
-import { h } from '../util.js';
+import { h, rich } from '../util.js';
 import { icon } from '../icons.js';
 import { page } from '../shell.js';
 import { toast, confirmDialog, openMenu } from '../ui.js';
-import { reader, supported, spanishVoices, onVoices } from '../speech.js';
+import { reader, supported, spanishVoices, onVoices, voiceFor } from '../speech.js';
 
 const RATES = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
 const LETTERS = 'ABCD';
@@ -56,7 +56,7 @@ export function lessonView(ctx, arg) {
     const me = ctx.state.me;
     reader.rate = me.tts_rate || 1;
     reader.voiceName = me.tts_voice || '';
-    reader.load(id, paragraphs());
+    reader.load(id, paragraphs(), les.lang);
     const playBtn = h('button.play-btn', { type: 'button', 'aria-label': 'Reproducir', onclick: () => reader.toggle() });
     const bar = h('span.pbar-fill');
     const rate = h('select.field.compact', {
@@ -91,7 +91,12 @@ export function lessonView(ctx, arg) {
     unsub && unsub();
     unsub = reader.on(() => { if (!document.body.contains(node)) { unsub(); return; } sync(); });
     sync();
-    onVoices(() => { if (!spanishVoices().length) node.append(h('p.small.muted', null, 'No hay voces en español en este dispositivo.')); });
+    onVoices(() => {
+      if (!spanishVoices().length) node.append(h('p.small.muted', null, 'No hay voces en español en este dispositivo.'));
+      if (les.lang && !voiceFor(les.lang) && !node.querySelector('.no-voice')) {
+        node.append(h('p.small.muted.no-voice', null, `No hay voz de ${les.lang} en este dispositivo: descárgala en el iPhone en Ajustes → Accesibilidad → Contenido leído → Voces.`));
+      }
+    });
     return node;
   }
 
@@ -100,7 +105,7 @@ export function lessonView(ctx, arg) {
     const expl = les.explanation.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
     const ex = les.example ? les.example.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean) : [];
     paraNodes = [];
-    const P = (tag, text, cls) => { const n = h(tag, cls ? { class: cls } : null, text); paraNodes.push(n); return n; };
+    const P = (tag, text) => { const n = h(tag, null, rich(text, les.lang)); paraNodes.push(n); return n; };
     const titleNode = P('h2.lesson-title', les.title);
     const explNodes = expl.map(t => P('p', t));
     let exampleBlock = null;
@@ -143,14 +148,14 @@ export function lessonView(ctx, arg) {
       const answered = res || q.answered;
       const correct = res ? res.answer : q.answer;
       node.replaceChildren(
-        h('p.q-text', null, h('b', null, `${i + 1}. `), q.question),
+        h('p.q-text', null, h('b', null, `${i + 1}. `), rich(q.question, les.lang)),
         h('div.options', null, q.options.map((o, k) => h('button', {
           type: 'button',
           class: `opt${answered && k === correct ? ' right' : ''}${res && k === res.choice && !res.ok ? ' wrong' : ''}`,
           disabled: !!answered,
           onclick: () => answer(k),
-        }, h('span.letter', null, LETTERS[k]), h('span', null, o)))),
-        answered ? h('p.explain', null, res ? (res.ok ? '✅ ¡Correcto! ' : '❌ No. ') : '', (res ? res.explain : q.explain) || '') : null);
+        }, h('span.letter', null, LETTERS[k]), h('span', null, rich(o, les.lang))))),
+        answered ? h('p.explain', null, res ? (res.ok ? '✅ ¡Correcto! ' : '❌ No. ') : '', rich((res ? res.explain : q.explain) || '', les.lang)) : null);
     };
     async function answer(k) {
       node.querySelectorAll('button').forEach(b => { b.disabled = true; });

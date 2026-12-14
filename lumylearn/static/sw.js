@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra sin conexión.
 // Estrategia "red primero": con conexión siempre carga la última versión; sin conexión, la copia guardada.
-const CACHE = 'lumylearn-1.1.0';
+const CACHE = 'lumylearn-1.2.0';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest', '/css/app.css',
   '/js/app.js', '/js/api.js', '/js/icons.js', '/js/shell.js', '/js/speech.js', '/js/ui.js', '/js/util.js',

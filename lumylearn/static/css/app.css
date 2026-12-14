@@ -512,3 +512,8 @@ input[type=range] { width: 100%; accent-color: var(--focus); }
 .switch-row { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink-2); }
 .block { display: block; }
 .active-row { gap: 12px; }
+.foreign { font-style: italic; color: var(--focus); font-weight: 600; }
+.opt.chosen { border-color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, transparent); }
+.opt.dunno .letter { opacity: .7; }
+.notice.placement { display: flex; gap: 10px; align-items: flex-start; }
+.notice.placement p { margin: 4px 0 0; }
