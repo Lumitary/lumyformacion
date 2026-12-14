@@ -76,10 +76,29 @@ contraseña de Windows; si tu cuenta no tiene contraseña: `install-tasks.bat so
 
 ```bat
 schtasks /Run /TN "\Zanarkand\LumyLearn\App"
-curl http://127.0.0.1:8101/api/health
 ```
 
-Debe responder `"ok":true` con `"version":"1.0.0"`.
+Espera **unos 15 segundos** (la tarea arranca `run_app.bat`, que antes prepara los logs) y comprueba:
+
+```bat
+curl.exe http://127.0.0.1:8101/api/health
+```
+
+(En PowerShell escribe `curl.exe`, no `curl`: `curl` ahí es `Invoke-WebRequest`. También vale
+`Invoke-RestMethod http://127.0.0.1:8101/api/health`.) Debe responder `"ok":true` con `"version":"1.0.0"`.
+
+**Si no conecta:**
+
+1. Mira si la tarea está en marcha: `schtasks /Query /TN "\Zanarkand\LumyLearn\App" /V /FO LIST` → «Estado: En
+   ejecución» y «Último resultado: 267009» (= sigue corriendo). Si el último resultado es otro número, la tarea no pudo
+   arrancar (contraseña de Windows o ruta): vuelve a ejecutar `install-tasks.bat` como administrador.
+2. Mira el log de la app: `type E:\Proyectos\LumyLearn-data\logs\app.log` (o
+   `Get-Content E:\Proyectos\LumyLearn-data\logs\app.log -Tail 40` en PowerShell). Debe terminar en
+   «Escuchando en http://127.0.0.1:8101». Si hay un error, sale justo encima.
+3. Arráncala a mano para ver el error en pantalla: para la tarea con
+   `schtasks /End /TN "\Zanarkand\LumyLearn\App"` y ejecuta `cd /d E:\Proyectos\LumyLearn` y `py -3 -m lumylearn`.
+   Ctrl+C para pararla y vuelve a lanzar la tarea.
+4. Si dice que el puerto está ocupado: `netstat -ano | findstr :8101` te da el PID del programa que lo usa.
 
 ### Paso 4. Añadir el bloque de Caddy y recargarlo
 
@@ -139,7 +158,7 @@ Y desde LumyLearn: `py -3 -m lumylearn probar-aviso` → te llega el aviso de pr
 
 ### Paso 8. Comprobaciones finales
 
-- [ ] `curl http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.0.0"`, `"ai":"Groq"`, `"telegram":"on"`.
+- [ ] `curl.exe http://127.0.0.1:8101/api/health` → `"ok":true`, `"version":"1.0.0"`, `"ai":"Groq"`, `"telegram":"on"`.
 - [ ] iPhone: Safari → `https://formacion.lumitary.dev:8443` → entrar → *Compartir → Añadir a pantalla de inicio*.
       Abre la app instalada y entra con tu usuario (la PWA guarda su propia sesión).
 - [ ] *Hoy* muestra las dos lecciones (Actimize/Archer y Economía, nivel 1). Abre una, pulsa ▶ y comprueba que se oye;
