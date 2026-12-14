@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 1.0.2 · 2026-12-14
+
+- Nuevo icono de LumyLearn (birrete, libro abierto y botón de reproducir): en la pestaña del navegador, en la pantalla de entrada, en el menú lateral y en el iPhone al añadirla a la pantalla de inicio.
+- Los enlaces al icono llevan versión para que el navegador no siga enseñando el anterior. En el iPhone, si sigue saliendo el viejo, quita la app de la pantalla de inicio y vuelve a añadirla.
+
 ## 1.0.1 · 2026-12-14
 
 - Mantenimiento: «lumylearn_ctl.py restart» (y el reinicio tras actualizar) no encontraba la app en un Windows en español, porque netstat dice «ESCUCHANDO» y no «LISTENING». Ahora la encuentra en cualquier idioma y la reinicia.

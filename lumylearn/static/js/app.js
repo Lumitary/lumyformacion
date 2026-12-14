@@ -82,7 +82,7 @@ function render() {
   const view = renderRoute();
   root.replaceChildren(h('div.shell', null,
     h('aside.sidebar', null,
-      h('div.brand', null, h('img', { src: '/icons/icon-192.png', alt: '', width: 34, height: 34, class: 'brand-logo' }),
+      h('div.brand', null, h('img', { src: '/icons/icon-192.png?v=2', alt: '', width: 34, height: 34, class: 'brand-logo' }),
         h('span', null, 'Lumy', h('b', null, 'Learn'))),
       navNode('side-nav'),
       h('div.side-foot.muted.small', null, `v${state.version}`)),

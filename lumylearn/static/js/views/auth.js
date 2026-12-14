@@ -44,7 +44,7 @@ export function authView({ expired = false, onDone }) {
     err, btn);
 
     box.replaceChildren(
-      h('img.auth-logo', { src: '/icons/icon-512.png', alt: 'LumyLearn', width: 112, height: 112 }),
+      h('img.auth-logo', { src: '/icons/icon-512.png?v=2', alt: 'LumyLearn', width: 112, height: 112 }),
       h('div.brand.big', null, h('span', null, 'Lumy', h('b', null, 'Learn'))),
       h('p.muted', null, 'Una lección al día, repaso espaciado y tu progreso. Para leer o escuchar.'),
       expired ? h('p.notice', null, icon('key', 16), 'Tu sesión ha caducado. Vuelve a entrar.') : null,
