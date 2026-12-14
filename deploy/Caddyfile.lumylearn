@@ -1,0 +1,17 @@
+# Bloque para el Caddyfile del servidor (E:\Proyectos\_infra\caddy\Caddyfile).
+# Mismo formato que el de home.lumitary.dev (LumyPanel): solo cambian el nombre, el puerto y el log.
+# El token de Cloudflare llega a Caddy en la variable CF_API_TOKEN (la carga start_caddy.bat).
+formacion.lumitary.dev:8443 {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	encode gzip zstd
+	import bloqueo-bots
+	import cloudflare
+	reverse_proxy 127.0.0.1:8101 {
+		header_up X-Forwarded-For {client_ip}
+	}
+	log {
+		output file caddy-access-lumylearn.log
+	}
+}

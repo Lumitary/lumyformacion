@@ -1,0 +1,13 @@
+.env
+*.db
+*.db-shm
+*.db-wal
+/data/
+__pycache__/
+*.pyc
+.venv*/
+.pytest_cache/
+deploy/deploy.env
+*.log
+backups/
+_bloqueos_git/

@@ -1,0 +1,14 @@
+# Historial de cambios
+
+## 1.0.0 · 2026-12-14
+
+- Primera versión de LumyLearn: formación diaria en formacion.lumitary.dev, instalable en el iPhone como app (PWA).
+- Temarios con su índice de temas organizado por niveles, del más básico al más especializado. Se puede añadir, editar, reordenar, cambiar de nivel, saltar y repetir cada tema. Al crear un temario nuevo, la IA (Groq) propone el índice y tú lo revisas antes de guardarlo.
+- Dos temarios iniciales, empezando por el nivel más básico: «Negocio de Actimize y Archer» (AML/KYC, fraude interno, FATCA/CRS, prevención del fraude, abuso de mercado, GRC, hallazgos, SOX, PCI-DSS e ISO 27001) y «Economía e inversiones desde cero».
+- Lección del día de cada temario activo, generada con la IA siguiendo el orden del índice y guardada (abrirla otra vez no la regenera): explicación, ejemplo práctico en contexto bancario, ideas clave y de 3 a 5 preguntas. Se prepara antes de la hora de envío y se deja adelantada la siguiente, por si la IA no responde.
+- Escuchar la lección: lectura en voz alta desde la propia app con la voz del iPhone (pausa, párrafo anterior y siguiente, velocidad y voz).
+- Repaso espaciado (SM-2 sencillo): las preguntas de lecciones pasadas vuelven al día siguiente y cada vez más separadas si las aciertas; si fallas, vuelven pronto. Repaso corto diario (10 preguntas como máximo).
+- Progreso: racha de días, mejor racha, lecciones hechas por temario y por nivel, aciertos y temas flojos (los más fallados).
+- Bot de Telegram propio de LumyLearn: a la hora elegida (por defecto 07:30, de lunes a viernes; se cambia en Ajustes) envía la lección del día, y las preguntas de la lección y el repaso se contestan desde el chat con botones. Comandos /hoy, /repaso, /progreso y /ayuda.
+- Avisos a LumyPanel si no se puede generar la lección del día. /api/health con la versión para el piloto de LumyPanel.
+- Cuenta con registro por código de invitación, contraseñas con hash scrypt, cookie de sesión HttpOnly/Secure/SameSite, cabecera anti-CSRF, CSP estricta y límite de intentos.
