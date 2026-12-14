@@ -36,6 +36,16 @@ export function syllabiView(ctx) {
     load();
   }
 
+  async function remove(s) {
+    const extra = s.done ? ` Llevas ${s.done} de ${s.total} temas hechos: se pierden sus lecciones, preguntas y repaso.` : ' Se borran sus temas, lecciones, preguntas y repaso.';
+    if (!await confirmDialog({ title: `¿Eliminar «${s.title}»?`, message: `${extra.trim()} No se puede deshacer.`, confirmLabel: 'Eliminar', danger: true })) return;
+    try {
+      await api.del(`/api/syllabi/${s.id}`);
+      toast(`«${s.title}» eliminado`);
+      load();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
   function card(s, i, list) {
     return h('div.syl-card', { class: s.active ? '' : 'paused' },
       h('a.syl-main', { href: `#/temario/${s.id}` },
@@ -48,7 +58,8 @@ export function syllabiView(ctx) {
           h('input', { type: 'checkbox', class: 'toggle', checked: s.active, 'aria-label': 'Activo', onchange: e => toggle(s, e.target.checked) }),
           h('span.small', null, s.active ? 'Activo' : 'Inactivo')),
         i > 0 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Subir', onclick: () => move(s, 'up') }, icon('up', 18)) : null,
-        i < list.length - 1 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Bajar', onclick: () => move(s, 'down') }, icon('down', 18)) : null));
+        i < list.length - 1 ? h('button.icon-btn', { type: 'button', 'aria-label': 'Bajar', onclick: () => move(s, 'down') }, icon('down', 18)) : null,
+        h('button.icon-btn.danger', { type: 'button', 'aria-label': `Eliminar «${s.title}»`, title: 'Eliminar', onclick: () => remove(s) }, icon('trash', 18))));
   }
 
   function paint(list) {
@@ -89,8 +100,8 @@ export function syllabusView(ctx, id) {
     openMenu(s.title, [
       { icon: 'edit', label: 'Editar título, objetivo y niveles', onClick: editSyllabus },
       { icon: s.active ? 'pause' : 'play', label: s.active ? 'Desactivar (sin lección diaria ni avisos)' : 'Activar (entra en la lección del día)', onClick: async () => set(await api.patch(`/api/syllabi/${id}`, { active: !s.active })) },
-      { icon: 'trash', label: 'Borrar temario', danger: true, onClick: async () => {
-        if (!await confirmDialog({ title: '¿Borrar el temario?', message: 'Se borran sus temas, lecciones y preguntas. No se puede deshacer.', confirmLabel: 'Borrar', danger: true })) return;
+      { icon: 'trash', label: 'Eliminar temario', danger: true, onClick: async () => {
+        if (!await confirmDialog({ title: '¿Eliminar el temario?', message: 'Se borran sus temas, lecciones, preguntas y repaso. No se puede deshacer.', confirmLabel: 'Eliminar', danger: true })) return;
         await api.del(`/api/syllabi/${id}`);
         ctx.go('#/temarios');
       } },

@@ -247,3 +247,19 @@ def test_create_inactive_syllabus(admin):
                                     "topics": [{"title": "Tema 1"}]}).json()["syllabus"]
     assert s["active"] is False
     assert all(i["syllabus"]["id"] != s["id"] for i in admin.get("/api/today").json()["items"])
+
+
+def test_delete_syllabus_removes_lessons_questions_and_review(admin):
+    items = admin.post("/api/today/generate").json()["items"]
+    lid, sid = items[0]["lesson"]["id"], items[0]["syllabus"]["id"]
+    for q in admin.get(f"/api/lessons/{lid}").json()["lesson"]["questions"]:
+        admin.post(f"/api/questions/{q['id']}/answer", {"choice": 0})
+    n = len(admin.get("/api/syllabi").json()["syllabi"])
+    assert admin.delete(f"/api/syllabi/{sid}").json()["ok"] is True
+    assert len(admin.get("/api/syllabi").json()["syllabi"]) == n - 1
+    assert admin.get(f"/api/lessons/{lid}").status_code == 404
+    for table in ("topics", "lessons", "questions"):
+        assert db.query_one(f"SELECT COUNT(*) AS n FROM {table} WHERE syllabus_id=?", (sid,))["n"] == 0
+    assert db.query_one("SELECT COUNT(*) AS n FROM answers a LEFT JOIN questions q ON q.id=a.question_id"
+                        " WHERE q.id IS NULL")["n"] == 0
+    assert admin.delete(f"/api/syllabi/{sid}").status_code == 404

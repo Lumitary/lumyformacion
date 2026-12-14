@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 1.3.1 · 2026-12-14
+
+- Eliminar temarios: cada tarjeta de Temarios tiene una papelera (también en el menú ⋯ de cada temario). Pide confirmación y borra el temario con sus temas, lecciones, preguntas y repaso.
+- Arreglo: en «Nuevo temario» de tipo General salía el selector «Idioma que quieres aprender». Ahora solo aparece al elegir el tipo Idioma.
+
 ## 1.3.0 · 2026-12-14
 
 - El temario «Negocio de Actimize y Archer» se divide en 7 temarios, cada uno por niveles desde el más básico: Archer, Actimize, CDD, Market Abuse, Prevención de Fraude, Fraude Interno y FATCA/CRS. Cada uno trae temas nuevos propios además de los del temario original.
